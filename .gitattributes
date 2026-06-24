@@ -1,3 +1,4 @@
 # FreeCAD
 *.fcstd filter=lfs diff=lfs merge=lfs -text
+*.3mf filter=lfs diff=lfs merge=lfs -text
 *.FCStd !text !filter !merge !diff
