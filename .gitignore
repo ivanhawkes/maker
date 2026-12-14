@@ -59,3 +59,7 @@ __pycache__/
 
 # FreeCAD
 *.FCBak
+
+# KiCAD
+.history/
+
