@@ -1,6 +1,6 @@
 {
  "board": "pcb/left/left.kicad_pcb",
- "sha256": "589bcc1a60dce7a78fa233d0584d1d34936fc0b9bd28ff7a29c76de33cbbafd7",
+ "sha256": "d0eb1f2cec31e46b3dd131c270a9073d8f9305bac8316efcf98bd66c05928b52",
  "thickness": 1.6,
  "outline": [
   [

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Electrical review figures for the generated boards. Read-only: it changes nothing.
 
-    python tools/pcb_review.py            # both boards; exit 1 if a netlist check fails
+    python tools/pcb_review.py            # both boards; exit 1 if a netlist or corner check fails
 
-Needs KiCad 10's pcbnew and PyYAML (docs/pcb.md, "Running the tools"). There is no schematic
-yet, so the netlist checks here are the only independent test that the board's nets are the
-matrix, LED chain and power circuit that docs/pcb.md describes. The rest are measurements
-for the review in docs/pcb.md: copper resistance, plane necks, thermal spokes, LED data
-running beside other nets, and plane copper under the module's antenna end.
+Needs KiCad 10's pcbnew and PyYAML (docs/pcb.md, "Running the tools"). The schematic is drawn
+from the board, so the netlist checks here are the only independent test that the board's nets
+are the matrix, LED chain and power circuit that docs/pcb.md describes. The corner check holds
+the routing rules of 2026-12-16 (docs/decisions.md). The rest are measurements for the review
+in docs/pcb.md: copper resistance, the ground pour's pieces and necks, thermal spokes, LED data
+running beside other nets, and pour copper under the module's antenna end.
 """
 
 from __future__ import annotations
@@ -26,7 +27,6 @@ ROOT = Path(__file__).resolve().parent.parent
 MM = pcbnew.ToMM
 RHO = 1.72e-8        # ohm metre, copper at 20 C
 OUTER = 35e-6        # 1 oz finished outer copper
-INNER = 17.5e-6      # JLCPCB's 0.5 oz inner copper, the thinner of the two fab houses
 # The nice!nano is 17.8 x 33.4 mm; from the official pinout image the antenna section is
 # about the last 5 mm at the end away from USB. Read off an image, not measured.
 MODULE_HALF_W, MODULE_END, ANTENNA_LEN = 8.9, 16.7, 5.0
@@ -169,7 +169,11 @@ def review(side: str) -> list[str]:
         print(f"  {net:12s} {length:6.1f} mm, widths {widths} mm, {ohms * 1e3:5.1f} mohm, {len(vias[net])} vias {vs}")
     links = [(copper(n)[0], n, len(vias[n])) for n in members if n.startswith("LED_D") and n not in ("LED_DATA", "LED_DIN", "LED_DOUT_END")]
     print(f"  LED chain links: {len(links)}, {min(links)[0]:.1f} to {max(links)[0]:.1f} mm (longest {max(links)[1]}, {max(links)[2]} vias)")
-    # VLED and GND stubs to the planes
+    by_width = defaultdict(float)
+    for _, a, b, w in tracks["VLED"]:
+        by_width[w] += math.dist(a, b)
+    print(f"  VLED         a tree, not one path: {', '.join(f'{v:.0f} mm at {w} mm' for w, v in sorted(by_width.items()))}, {len(vias['VLED'])} vias")
+    # VLED and GND stubs from the pads to their vias
     for net in ("VLED", "GND"):
         by_ref = defaultdict(list)
         for fp in fps.values():
@@ -182,7 +186,47 @@ def review(side: str) -> list[str]:
         stubs = {ref: sorted(set(v)) for ref, v in by_ref.items()}
         print(f"  {net} pad stubs (length, width mm): {stubs}; vias {sorted({(d, h) for _, d, h in vias[net]})}")
 
-    # --- planes: islands, necks, thermal spokes
+    # --- corners and directions (owner, 2026-12-16): corners of 45 degrees, none square or sharper,
+    # F.Cu mostly up and down the board and B.Cu mostly across. A point at a via or in a pad is no corner.
+    def angle(u, v):
+        c = (u[0] * v[0] + u[1] * v[1]) / (math.hypot(*u) * math.hypot(*v))
+        return math.degrees(math.acos(max(-1.0, min(1.0, c))))
+
+    pads_of = defaultdict(list)
+    for fp in fps.values():
+        for p in fp.Pads():
+            pads_of[net_name(p)].append(p)
+    share = defaultdict(lambda: [0.0, 0.0, 0.0])   # layer -> mm up and down, across, diagonal
+    sharp = []
+    for net, segs in tracks.items():
+        for layer in sorted({l for l, *_ in segs}):
+            on = [(a, b) for l, a, b, _ in segs if l == layer and a != b]
+            ends = defaultdict(list)   # point -> the directions tracks leave it in
+            for a, b in on:
+                ends[a].append((b[0] - a[0], b[1] - a[1]))
+                ends[b].append((a[0] - b[0], a[1] - b[1]))
+                slope = math.degrees(math.atan2(abs(b[1] - a[1]), abs(b[0] - a[0])))
+                share[layer][0 if slope >= 60 else 1 if slope <= 30 else 2] += math.dist(a, b)
+            for at, dirs in ends.items():
+                if (any(math.dist(at, v) < 0.4 for v, _, _ in vias[net])
+                        or any(p.HitTest(pcbnew.VECTOR2I(pcbnew.FromMM(at[0]), pcbnew.FromMM(at[1]))) for p in pads_of[net])):
+                    continue
+                # A free end part-way along another track is a tee: its angle to each half of that track.
+                tee = [(q[0] - at[0], q[1] - at[1]) for a, b in on if len(dirs) == 1 and at not in (a, b)
+                       and abs(math.dist(a, at) + math.dist(at, b) - math.dist(a, b)) < 1e-4 for q in (a, b)]
+                least = min((angle(u, v) for i, u in enumerate(dirs + tee) for v in (dirs + tee)[i + 1:]), default=180.0)
+                if least < (90.5 if len(dirs) == 2 else 89.5):   # a tee may be square, a corner may not
+                    sharp.append(f"{net} on {board.GetLayerName(layer)}: {least:.0f} degrees at board ({at[0]:.2f}, {at[1]:.2f})")
+    for layer, (v, h, d) in sorted(share.items()):
+        print(f"{board.GetLayerName(layer)} tracks: {v + h + d:.0f} mm; up and down {100 * v / (v + h + d):.0f} %, "
+              f"across {100 * h / (v + h + d):.0f} %, diagonal {100 * d / (v + h + d):.0f} %")
+    print(f"corners square or sharper, and junctions under 90 degrees: {len(sharp)}")
+    bad += sharp
+    if share[pcbnew.F_Cu][0] <= share[pcbnew.F_Cu][1] or share[pcbnew.B_Cu][1] <= share[pcbnew.B_Cu][0]:
+        bad.append("layers: F.Cu is not mostly up and down, or B.Cu not mostly across")
+
+    # --- pours: pieces, necks, thermal spokes. On two layers the tracks cut each layer's pour
+    # into pieces, which the vias join: KiCad's unconnected count (tools/pcb_check.py) is the test of that.
     planes = [(z, layer) for z in board.Zones() if not z.GetIsRuleArea() for layer in z.GetLayerSet().Seq()]
     for zone, layer in planes:
         net = zone.GetNetname()
@@ -193,7 +237,7 @@ def review(side: str) -> list[str]:
             return pcbnew.SHAPE_POLY_SET(poly.Polygon(i)).Area() / 1e12
 
         pieces = sorted((round(area(fill, i), 1) for i in range(fill.OutlineCount())), reverse=True)
-        line = f"plane {net} on {board.GetLayerName(layer)}: pieces {pieces} mm2;"
+        line = f"pour {net} on {board.GetLayerName(layer)}: {len(pieces)} pieces, the largest {pieces[:5]} mm2;"
         main_piece = max(range(fill.OutlineCount()), key=lambda i: area(fill, i))
         for i in range(fill.OutlineCount()):
             if i != main_piece:
@@ -201,7 +245,7 @@ def review(side: str) -> list[str]:
                 print(f"  island of {area(fill, i):.2f} mm2 at board ({MM(bb.GetCenter().x):.2f}, {MM(bb.GetCenter().y):.2f}), "
                       f"U1-relative ({MM(bb.GetCenter().x - fps['U1'].GetPosition().x):.2f}, {MM(bb.GetCenter().y - fps['U1'].GetPosition().y):.2f})")
         for w in (1.0, 2.0, 3.0):
-            # Shrink the plane by w/2: what survives in one piece is joined by copper at least
+            # Shrink the pour by w/2: what survives in one piece is joined by copper at least
             # w wide. A via counts if it is within 1 mm of that piece's edge.
             core = pcbnew.SHAPE_POLY_SET(fill)
             core.Deflate(pcbnew.FromMM(w / 2), pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS, pcbnew.FromMM(0.01))
@@ -224,7 +268,7 @@ def review(side: str) -> list[str]:
                         steps = max(1, int(math.hypot(a.x - b.x, a.y - b.y) / pcbnew.FromMM(0.02)))
                         inside += [fill.Contains(pcbnew.VECTOR2I(int(a.x + (b.x - a.x) * s / steps), int(a.y + (b.y - a.y) * s / steps)), main_piece) for s in range(steps)]
                     spokes = sum(1 for a, b in zip(inside, inside[1:] + inside[:1]) if b and not a)
-                    print(f"  {ref}.{p.GetNumber()} thermal spokes to the main GND plane: {spokes}")
+                    print(f"  {ref}.{p.GetNumber()} thermal spokes to the largest piece of the pour: {spokes}")
 
     # --- LED data beside other nets on the same layer (centre lines under 0.8 mm apart)
     led_nets = [n for n in tracks if n.startswith("LED_D")]
@@ -256,7 +300,7 @@ def review(side: str) -> list[str]:
     (a, b), v = max(worst.items(), key=lambda kv: kv[1])
     print(f"  longest single run: {a} beside {b}, {v:.1f} mm")
 
-    # --- plane copper under the module's antenna end (the end away from USB: board +y)
+    # --- pour copper under the module's antenna end (the end away from USB: board +y)
     u = fps["U1"]
     c = u.GetPosition()
     box = pcbnew.SHAPE_POLY_SET()
@@ -268,7 +312,7 @@ def review(side: str) -> list[str]:
         under = pcbnew.SHAPE_POLY_SET(zone.GetFilledPolysList(layer))
         under.BooleanIntersection(box)
         print(f"antenna end ({2 * MODULE_HALF_W} x {ANTENNA_LEN} mm, USB end {'away' if usb_up else 'WRONG SIDE'}): "
-              f"{under.Area() / 1e12:.1f} mm2 of the {zone.GetNetname()} plane on {board.GetLayerName(layer)} under it")
+              f"{under.Area() / 1e12:.1f} mm2 of the {zone.GetNetname()} pour on {board.GetLayerName(layer)} under it")
     n_tr = sum(1 for segs in tracks.values() for _, a, b, _ in segs
                if any(abs(q[0] - MM(c.x)) < MODULE_HALF_W and MODULE_END - ANTENNA_LEN < q[1] - MM(c.y) < MODULE_END for q in (a, b)))
     print(f"  track ends inside that area: {n_tr}; U1 is on {board.GetLayerName(u.GetLayer())}")

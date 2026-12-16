@@ -31,8 +31,8 @@ import pcbnew
 
 ROOT = Path(__file__).resolve().parent.parent
 FAB = ROOT / "pcb" / "fab"
-# What a board house is sent. The copper is in stack order: front, GND plane, VLED plane, back.
-LAYERS = {"F.Cu": "F_Cu.gtl", "In1.Cu": "In1_Cu.g1", "In2.Cu": "In2_Cu.g2", "B.Cu": "B_Cu.gbl",
+# What a board house is sent: two copper layers (owner, 2026-12-16).
+LAYERS = {"F.Cu": "F_Cu.gtl", "B.Cu": "B_Cu.gbl",
           "F.Paste": "F_Paste.gtp", "B.Paste": "B_Paste.gbp", "F.SilkS": "F_Silkscreen.gto",
           "B.SilkS": "B_Silkscreen.gbo", "F.Mask": "F_Mask.gts", "B.Mask": "B_Mask.gbs", "Edge.Cuts": "Edge_Cuts.gm1"}
 DRILLS = {"PTH": True, "NPTH": False}   # file suffix: plated

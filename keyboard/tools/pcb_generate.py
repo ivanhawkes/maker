@@ -25,12 +25,16 @@ Battery path: JST-PH -> power switch -> nice!nano RAW pin. The official nice!nan
 pinout labels RAW "BATTERY+" (as well as the extra B+ pad, which is not socketed).
 Copper keep-outs cover the area between the controller's pin rows and a strip beyond its
 antenna end (see CONTROLLER_KEEPOUTS); the antenna position on the module is unverified.
-Four layers: signals on F.Cu and B.Cu, a GND plane on In1.Cu and a VLED plane on In2.Cu.
-Every SMD pad on a plane net gets a locked stub and via to its plane (Board.plane_vias).
+Two layers (owner, 2026-12-16): F.Cu carries mostly the tracks that run up and down the board and
+B.Cu those that run across it, with vias between. Corners are cut to 45 degrees (bevel). GND is a
+pour on both layers, joined by vias added last (stitch); VLED is a trunk across the board with a
+branch up each column. Every SMD pad on GND, and each LED's VLED pad, gets a locked stub and via
+(Board.pad_vias).
 """
 
 from __future__ import annotations
 
+import collections
 import csv
 import math
 import subprocess
@@ -98,10 +102,10 @@ POWER_SWITCH_NOTCH = (2.85, 1.3)
 #   - the module's far end from USB (plan -y), where the antenna is: the footprint marks
 #     USB at plan +y. The module ends about 16.6 mm from its centre; the strip runs to 21 mm;
 #   - the antenna section itself, about the last 5 mm of the module (read off the official
-#     pinout image, to confirm on the module): no plane copper on any layer. Pads 11, 12, 23
+#     pinout image, to confirm on the module): no pour copper on any layer. Pads 11, 12, 23
 #     and 24 are in it, so tracks are allowed (review, 2026-11-23). It is the module's own
 #     width, 8.9 mm a side, and no wider: the reset switch's lower GND via is at x = 9.35, and
-#     at 9.5 the plane reached it by a sliver that DRC still counted as connected.
+#     at 9.5 the pour reached it by a sliver that DRC still counted as connected.
 CONTROLLER_KEEPOUTS = (
     (-6.3, -15.3, 6.3, 16.6),
     (-9.5, -21.0, 9.5, -15.3),
@@ -112,8 +116,15 @@ CONTROLLER_KEEPOUTS = (
 LED_DATA_R_AT = (44.0, -8.0)
 
 
-COPPER = (pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.B_Cu)
-PLANES = ((pcbnew.In1_Cu, "GND"), (pcbnew.In2_Cu, "VLED"))
+COPPER = (pcbnew.F_Cu, pcbnew.B_Cu)
+# The ground pour, as the owner drew it on the left board by hand: clearance to other nets, and
+# the gap and spoke width of its thermal reliefs (mm).
+POUR = {"clearance": 0.5, "thermal_gap": 0.5, "spoke": 0.5}
+# A corner of 90 degrees or sharper is cut off this far along each leg (mm), which leaves two
+# bends of 45 degrees for a square corner.
+BEVEL = 0.6
+# Ground stitching vias: the pitch of the grid they are tried on (mm).
+STITCH_PITCH = 10.0
 
 
 def mm(v: float) -> int:
@@ -146,9 +157,10 @@ FAB_MIN = {
     "m_SolderMaskToCopperClearance": (0.09, "solder_mask_to_copper_clearance"),  # JLCPCB
     "m_SolderMaskMinWidth": (0.13, None),                     # JLCPCB, black or white mask
 }
-# VLED is not here: at 0.5 mm Freerouting cannot pass between the LED pads. The LEDs are
-# capped in firmware, so the current per track stays well under what 0.25 mm carries.
-POWER_NETS = ("GND", "VBAT", "BAT_IN")
+# VLED is here (owner, 2026-12-16) for its trunk: 28 LEDs draw 0.23 A at the firmware's 20 % cap
+# and 1.04 A with no cap, and 0.5 mm halves the drop to the far column (docs/pcb.md). The branch
+# up each column, four LEDs, is drawn at signal width: 0.5 mm does not fit past the LED pads.
+POWER_NETS = ("GND", "VBAT", "BAT_IN", "VLED")
 
 
 def apply_rules(board: pcbnew.BOARD) -> None:
@@ -224,6 +236,65 @@ def fill_zones(board: pcbnew.BOARD) -> None:
         raise SystemExit("zone fill failed")
 
 
+def bevel(pts: list[tuple[float, float]], stops: list[tuple[float, float]], size: float = BEVEL) -> list[tuple[float, float]]:
+    """The polyline pts (mm) with every corner of about 90 degrees or sharper cut off.
+
+    A square corner becomes two bends of 45 degrees, and an acute one two obtuse bends. A cut
+    takes at most half of a leg and stops short of any point of stops on that leg: the places
+    where another track of the net ends or a via sits, which have to stay on the track. A corner
+    that is itself such a place is a junction and is left alone.
+    """
+    def on(s, p, q):  # s is on the segment p..q
+        return abs(math.dist(p, s) + math.dist(s, q) - math.dist(p, q)) < 1e-4
+    pts = [p for i, p in enumerate(pts) if i == 0 or math.dist(p, pts[i - 1]) > 1e-4]
+    out = pts[:1]
+    for a, p, b in zip(pts, pts[1:], pts[2:]):
+        legs = ((a, math.dist(a, p)), (b, math.dist(b, p)))
+        cos = ((a[0] - p[0]) * (b[0] - p[0]) + (a[1] - p[1]) * (b[1] - p[1])) / (legs[0][1] * legs[1][1])
+        cut = min(size, *(x for q, l in legs for x in (l / 2, *(math.dist(p, s) - 0.05 for s in stops if on(s, p, q)))))
+        if cos < -0.6 or cut < 0.1:  # a bend of under 53 degrees, a junction, or no room to cut
+            out.append(p)
+        else:
+            out += [(p[0] + (q[0] - p[0]) * cut / l, p[1] + (q[1] - p[1]) * cut / l) for q, l in legs]
+    return out + pts[1:][-1:]
+
+
+def stitch(board: pcbnew.BOARD) -> int:
+    """Join the ground pour's two layers with vias, after all the routing. Returns how many.
+
+    A via is tried at each point of a grid and kept where it sits wholly in ground copper on
+    both layers, so it is clear of every other net by the pour's own clearance. The pour is
+    filled first with its islands kept, so that a piece cut off on one layer can be joined
+    through the other, then again with the islands that are still alone removed.
+    """
+    pour = next(z for z in board.Zones() if not z.GetIsRuleArea())
+    pour.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_NEVER)
+    fill_zones(board)
+    copper = [pcbnew.SHAPE_POLY_SET(pour.GetFilledPolysList(layer)) for layer in COPPER]
+    # 0.1 mm beyond the via: a hole then keeps its 0.45 mm from a non-plated hole next to the pour.
+    reach = mm(RULES["power_via_diameter"] / 2 + 0.1)
+    ring = [(0, 0)] + [(round(reach * math.cos(a * math.pi / 4)), round(reach * math.sin(a * math.pi / 4))) for a in range(8)]
+    # A ground via or pad may be right there in the pour: keep the holes apart.
+    holes = [(t.GetPosition(), t.GetDrillValue()) for t in board.GetTracks() if t.GetClass() == "PCB_VIA"]
+    holes += [(p.GetPosition(), max(p.GetDrillSize().x, p.GetDrillSize().y)) for fp in board.GetFootprints() for p in fp.Pads() if p.GetDrillSize().x]
+    apart = mm(RULES["power_via_drill"] / 2 + FAB_MIN["m_HoleToHoleMin"][0] + 0.05)
+    box, step, count = board.GetBoardEdgesBoundingBox(), mm(STITCH_PITCH), 0
+    for j, y in enumerate(range(box.GetTop() + step // 2, box.GetBottom(), step)):
+        for x in range(box.GetLeft() + (step // 2 if j % 2 else step), box.GetRight(), step):  # alternate rows offset
+            if (all(c.Contains(pcbnew.VECTOR2I(x + dx, y + dy)) for c in copper for dx, dy in ring)
+                    and all(math.hypot(x - at.x, y - at.y) >= apart + drill / 2 for at, drill in holes)):
+                via = pcbnew.PCB_VIA(board)
+                via.SetPosition(pcbnew.VECTOR2I(x, y))
+                via.SetWidth(mm(RULES["power_via_diameter"]))
+                via.SetDrill(mm(RULES["power_via_drill"]))
+                via.SetNet(pour.GetNet())
+                board.Add(via)
+                count += 1
+    pour.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)
+    fill_zones(board)
+    return count
+
+
 def to_board(x: float, y: float) -> pcbnew.VECTOR2I:
     return pcbnew.VECTOR2I(mm(ORIGIN[0] + x), mm(ORIGIN[1] - y))
 
@@ -246,9 +317,7 @@ def load(lib: Path, name: str) -> pcbnew.FOOTPRINT:
 class Board:
     def __init__(self):
         self.b = pcbnew.BOARD()
-        self.b.SetCopperLayerCount(4)
-        for layer, _ in PLANES:
-            self.b.SetLayerType(layer, pcbnew.LT_POWER)
+        self.b.SetCopperLayerCount(2)
         self.nets: dict[str, pcbnew.NETINFO_ITEM] = {}
 
     def net(self, name: str) -> pcbnew.NETINFO_ITEM:
@@ -316,22 +385,26 @@ class Board:
         zone.SetZoneName(name)
         self.b.Add(zone)
 
-    def plane_vias(self):
-        """Join each SMD pad on a plane net to its plane with a short, locked stub and via.
+    def pad_vias(self) -> dict[tuple[str, str], pcbnew.VECTOR2I]:
+        """Give each SMD pad on GND, and each LED's VLED pad, a short, locked stub and via.
 
-        Freerouting does not connect SMD pads to the inner planes. The via sits beyond the pad,
-        away from the footprint centre, clear of the pad by the net's clearance.
+        A GND via ties its pad to the pour on both layers, so no pad depends on a thermal spoke
+        in a crowded key cell. A VLED via takes the LED's supply to its column's branch on F.Cu.
+        The via sits beyond the pad, away from the footprint centre, clear of the pad by the
+        net's clearance. Returns where each pad's via is, by (reference, pad number).
         """
-        planes = {net for _, net in PLANES}
         placed: list[tuple[str, pcbnew.VECTOR2I]] = []
+        at_pad: dict[tuple[str, str], pcbnew.VECTOR2I] = {}
         for fp in self.b.GetFootprints():
             centre = fp.GetPosition()
             for p in fp.Pads():
-                if p.GetAttribute() != pcbnew.PAD_ATTRIB_SMD or p.GetNetname() not in planes:
+                if p.GetAttribute() != pcbnew.PAD_ATTRIB_SMD or not (
+                        p.GetNetname() == "GND" or (p.GetNetname() == "VLED" and fp.GetReference().startswith("LED"))):
                     continue
-                # Same values as apply_rules gives the classes. Q1 and C1 carry the whole LED
-                # supply into the VLED plane, so their stubs and vias are power-sized too.
-                power = p.GetNetname() in POWER_NETS or fp.GetReference() in ("Q1", "C1")
+                # Same values as apply_rules gives the classes. An LED's VLED via carries one
+                # LED, 37 mA at most, so it is signal-sized.
+                power = p.GetNetname() == "GND"
+                p.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_NONE)   # the via joins it to the pour: no spokes
                 via_d = mm(RULES["power_via_diameter" if power else "via_diameter"])
                 drill = mm(RULES["power_via_drill" if power else "via_drill"])
                 track_w = mm(RULES["power_track" if power else "track"])
@@ -345,7 +418,8 @@ class Board:
                         and math.hypot(v.x - at.x, v.y - at.y) < via_d + mm(FAB_MIN["m_HoleToHoleMin"][0])]
                 if near:
                     at = near[0]
-                else:
+                at_pad[fp.GetReference(), p.GetNumber()] = at
+                if not near:
                     placed.append((p.GetNetname(), at))
                     via = pcbnew.PCB_VIA(self.b)
                     via.SetPosition(at)
@@ -362,6 +436,7 @@ class Board:
                 t.SetNet(p.GetNet())
                 t.SetLocked(True)
                 self.b.Add(t)
+        return at_pad
 
     def connect(self, fp, pad_number: str, net: str):
         hit = False
@@ -572,6 +647,10 @@ def build(side: str) -> Board:
     for pad_no, net in pad_net.items():
         B.connect(u, str(pad_no), net)
     upads = {p.GetNumber(): p for p in u.Pads()}
+    # The ground pin of the outer row has its neighbours either side and the keep-out behind it,
+    # so the pour reaches one side only: one spoke of a thermal relief. Joined solid instead.
+    gnd_pin = next(p for p in upads.values() if p.GetNetname() == "GND" and upads[str(pins["power"]["raw"])].GetPosition().x == p.GetPosition().x)
+    gnd_pin.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
 
     # ------------------------------------------------------------------ scripted routing
     # Every track below is placed by rule and locked, so a board is the same on every run.
@@ -582,7 +661,7 @@ def build(side: str) -> Board:
     #   x = -8.64 and 7.37; stem hole r 2.0 at (0, 0); pegs r 0.875 at (+/-5.08, 0);
     #   diode cathode (7, -2.35), anode (7, -5.65); LED pads at x = +/-2.785, y = -4.33 and -5.83
     #   (DOUT right upper, DIN left lower), its keep-out |x| <= 2.1, y -6.98..-3.18;
-    #   plane vias at (3.92, -6.14) and (-4.02, -4.0).
+    #   the LED's VLED via at (3.92, -6.14) and GND via at (-4.02, -4.0).
     F, BK = pcbnew.F_Cu, pcbnew.B_Cu
     def pt(p):
         if isinstance(p, pcbnew.VECTOR2I):
@@ -600,29 +679,45 @@ def build(side: str) -> Board:
         return next(p for p in fp.Pads() if p.GetNumber() == number
                     and (not pth or p.GetAttribute() == pcbnew.PAD_ATTRIB_PTH))
 
-    def track(pts, net, layer=BK):
+    runs: list[tuple] = []                  # (points, net, layer, width) asked for: lay() makes the tracks
+    stops = collections.defaultdict(list)   # net name -> where a track of it ends or a via sits (mm)
+
+    def xy(p):
+        p = pt(p)
+        return pcbnew.ToMM(p.x), pcbnew.ToMM(p.y)
+
+    def track(pts, net, layer=BK, width=RULES["track"]):
         pts = [pt(p) for p in pts]
-        for s, e in zip(pts, pts[1:]):
-            if math.hypot(s.x - e.x, s.y - e.y) < mm(0.001):
-                continue
-            t = pcbnew.PCB_TRACK(B.b)
-            t.SetStart(s)
-            t.SetEnd(e)
-            t.SetWidth(mm(RULES["track"]))
-            t.SetLayer(layer)
-            t.SetNet(net)
-            t.SetLocked(True)
-            B.b.Add(t)
+        runs.append((pts, net, layer, width))
+        stops[net.GetNetname()] += [xy(pts[0]), xy(pts[-1])]
         return pts[-1]
 
-    def via_at(p, net):
+    def lay():
+        """Make the tracks asked for, with their corners cut: only now is every junction known."""
+        for pts, net, layer, width in runs:
+            cut = bevel([xy(p) for p in pts], stops[net.GetNetname()])
+            for s, e in zip(cut, cut[1:]):
+                if math.dist(s, e) < 1e-4:   # two cuts that meet in the middle of a short leg
+                    continue
+                t = pcbnew.PCB_TRACK(B.b)
+                t.SetStart(pcbnew.VECTOR2I(mm(s[0]), mm(s[1])))
+                t.SetEnd(pcbnew.VECTOR2I(mm(e[0]), mm(e[1])))
+                t.SetWidth(mm(width))
+                t.SetLayer(layer)
+                t.SetNet(net)
+                t.SetLocked(True)
+                B.b.Add(t)
+        runs.clear()
+
+    def via_at(p, net, size="via"):
         v = pcbnew.PCB_VIA(B.b)
         v.SetPosition(pt(p))
-        v.SetWidth(mm(RULES["via_diameter"]))
-        v.SetDrill(mm(RULES["via_drill"]))
+        v.SetWidth(mm(RULES[size + "_diameter"]))
+        v.SetDrill(mm(RULES[size + "_drill"]))
         v.SetNet(net)
         v.SetLocked(True)
         B.b.Add(v)
+        stops[net.GetNetname()].append(xy(p))
 
     def path(net, *runs):
         """Tracks on alternating layers: each (layer, points) run starts, through a via, where the last ended."""
@@ -747,8 +842,11 @@ def build(side: str) -> Board:
     # next thumb's pin 1.
     tkeys = sorted(thumb_pin2, key=lambda k: frames[k][0] * sx)
     tnet = thumb_pin2[tkeys[0]].GetNet()
-    track([(k, 2.54, 7.6) for k in tkeys], tnet, F)
-    for k in tkeys:
+    # The trunk runs square to each drop for 1.5 mm either side of it, so the bends between two thumbs
+    # are gentle and no drop meets it at an acute angle.
+    track([thumb_pin2[tkeys[0]].GetPosition(), *[(k, 2.54 + d * sx, 7.6) for k in tkeys for d in (-1.5, 0.0, 1.5)][1:-1],
+           thumb_pin2[tkeys[-1]].GetPosition()], tnet, F)
+    for k in tkeys[1:-1]:
         track([thumb_pin2[k].GetPosition(), (k, 2.54, 7.6)], tnet, F)
 
     # Column bus: each column reaches the controller along a B.Cu lane between two key rows,
@@ -874,8 +972,7 @@ def build(side: str) -> Board:
     # Copper keep-outs at the controller (antenna position on the module still unverified;
     # see CONTROLLER_KEEPOUTS). Pads stay outside them.
     # The area between the pin rows is kept clear on the outer layers only (parts on the
-    # module's underside); the inner planes run under it, so the GND pins get their thermal
-    # spokes. The antenna strip is clear on every layer.
+    # module's underside), which now is every layer. The antenna strip is clear likewise.
     for i, (x0, y0, x1, y1) in enumerate(CONTROLLER_KEEPOUTS):
         B.keepout([(cx + ox * sx, cy + oy) for ox, oy in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))],
                   f"controller-keepout-{i}", (pcbnew.F_Cu, pcbnew.B_Cu) if i == 0 else None, fills_only=(i == 2))
@@ -908,25 +1005,25 @@ def build(side: str) -> Board:
         # Not an electrical part: kept out of the schematic (and its parity check), the BOM and the placement file.
         hole.SetAttributes(hole.GetAttributes() | pcbnew.FP_BOARD_ONLY | pcbnew.FP_EXCLUDE_FROM_BOM | pcbnew.FP_EXCLUDE_FROM_POS_FILES)
 
-    # Four layers (owner, 2026-11-23): signals on F.Cu and B.Cu, solid planes inside, GND on
-    # In1.Cu and VLED on In2.Cu. The planes are "power" layers, which the DSN export passes on,
-    # so Freerouting routes no signals there and reaches the planes with vias.
-    # tools/pcb_route.py refills them after routing.
-    for layer, net in PLANES:
-        zone = pcbnew.ZONE(B.b)
-        zone.SetLayer(layer)
-        zone.SetNet(B.net(net))
-        zone.SetLocalClearance(mm(RULES["clearance"]))
-        zone.SetMinThickness(mm(0.25))
-        zone.SetPadConnection(pcbnew.ZONE_CONNECTION_THERMAL)
-        zone.SetThermalReliefGap(mm(0.3))
-        zone.SetThermalReliefSpokeWidth(mm(0.4))
-        zone.SetZoneName(f"{net}-plane")
-        poly = zone.Outline()
-        poly.NewOutline()
-        for a, b in outline:
-            poly.Append(to_board(a, b))
-        B.b.Add(zone)
+    # Two layers (owner, 2026-12-16): one ground pour over the whole board on both. It is filled,
+    # and its two layers joined, once the board is routed (stitch).
+    zone = pcbnew.ZONE(B.b)
+    layers = pcbnew.LSET()
+    for layer in COPPER:
+        layers.AddLayer(layer)
+    zone.SetLayerSet(layers)
+    zone.SetNet(B.net("GND"))
+    zone.SetLocalClearance(mm(POUR["clearance"]))
+    zone.SetMinThickness(mm(0.25))
+    zone.SetPadConnection(pcbnew.ZONE_CONNECTION_THERMAL)
+    zone.SetThermalReliefGap(mm(POUR["thermal_gap"]))
+    zone.SetThermalReliefSpokeWidth(mm(POUR["spoke"]))
+    zone.SetZoneName("GND-pour")
+    poly = zone.Outline()
+    poly.NewOutline()
+    for a, b in outline:
+        poly.Append(to_board(a, b))
+    B.b.Add(zone)
     for a, b in zip(outline, outline[1:] + outline[:1]):
         seg = pcbnew.PCB_SHAPE(B.b)
         seg.SetShape(pcbnew.SHAPE_T_SEGMENT)
@@ -936,8 +1033,47 @@ def build(side: str) -> Board:
         seg.SetWidth(mm(0.1))
         B.b.Add(seg)
 
-    apply_rules(B.b)  # before plane_vias, which reads the net classes
-    B.plane_vias()
+    apply_rules(B.b)
+    vias = B.pad_vias()
+
+    # VLED: a 0.5 mm trunk on B.Cu across the board, in the band above the R4 keys that the
+    # column bus leaves free, and a branch up each column on F.Cu at key-local x = 7.0, right of
+    # the peg hole (to 5.96) and over the diode, which is on the other side. Each LED's via
+    # reaches its branch by a spur. The thumbs have a run of their own on F.Cu, between each
+    # switch's stem hole and its LED. tools/pcb_maze.py brings the supply to both (below).
+    vled, branch_x, trunk_y, thumb_y = B.net("VLED"), 7.0, 8.2, -2.9
+    stops["VLED"] += [xy(v) for (ref, pad), v in vias.items() if pad == "1" and ref.startswith("LED")]
+
+    def local(kid, p):  # a board point in a key's own coordinates
+        (px, py), (kx, ky, kr) = plan(p), frames[kid]
+        return rot(px - kx, py - ky, -kr)
+
+    led_of = {kid: led for _, _, kid, led in led_order}
+    spur = {kid: (vias[led.GetReference(), "1"], *local(kid, vias[led.GetReference(), "1"])) for kid, led in led_of.items()}
+    for col in travel:
+        kids = sorted(k for k in spur if k.startswith(col))   # R1 to R4
+        for k in kids[1:-1]:
+            track([spur[k][0], (k, branch_x, spur[k][2])], vled, F)
+        tap = (kids[-1], branch_x, trunk_y)
+        track([spur[kids[0]][0], *((k, branch_x, spur[k][2]) for k in kids[:-1]), tap, (kids[-1], branch_x, spur[kids[-1]][2]),
+               spur[kids[-1]][0]], vled, F)
+        via_at(tap, vled, "power_via")
+    pts = [(travel[0] + "R4", branch_x, trunk_y)]
+    for c, d in zip(travel, travel[1:]):
+        a, b = sorted((c + "R4", d + "R4"), key=lambda k: frames[k][0])  # a is left on the board
+        jog = [(a, 8.95, trunk_y), (b, 8.95 - 19.05, trunk_y)]             # between a's diode and b's socket
+        pts += [*(jog if a == c + "R4" else jog[::-1]), (d + "R4", branch_x, trunk_y)]
+    if side == "right":  # C5's via is on the far side of its key from the controller: bring the trunk across
+        pts.append(("C5R4", -9.0, trunk_y))
+        via_at(pts[-1], vled, "power_via")
+    trunk_to = (*xy(pts[-1]), (0, 1))   # where the supply joins it, at a via: from any direction, on either layer
+    track(pts, vled, BK, RULES["power_track"])
+    across = sorted(tkeys, key=lambda k: frames[k][0])
+    pts = [(k, x, thumb_y) for k in across for x in sorted((-9.0, spur[k][1], 9.0))]
+    track([spur[across[0]][0], *pts[1:-1], spur[across[-1]][0]], vled, F)   # from the first thumb's via to the last one's
+    for k in across[1:-1]:
+        track([spur[k][0], (k, spur[k][1], thumb_y)], vled, F)
+    lay()
 
     # The irregular remainder, the power nets and the thumb column's run to the controller, goes
     # to the grid router (tools/pcb_maze.py): deterministic, in this order, over the controller
@@ -950,14 +1086,22 @@ def build(side: str) -> Board:
     def terms(fp, number):
         return [term(p) for p in fp.Pads() if p.GetNumber() == number]
 
-    xa, xb = sorted((36.0 * sx, 86.0 * sx))
+    xa, xb = sorted((20.0 * sx, 86.0 * sx))   # from C5's LEDs, for the ground and VLED, to the board's edge
     maze = Maze(B.b, (ORIGIN[0] + xa, ORIGIN[1] - 40.0, ORIGIN[0] + xb, ORIGIN[1] + 52.0),
                 [(ORIGIN[0] + a, ORIGIN[1] - b) for a, b in outline], RULES["clearance"], RULES["copper_edge"])
-    trunk_end = pt((tkeys[-1], 2.54, 7.6))  # the thumb nearest the controller's outer side
-    trunk = (pcbnew.ToMM(trunk_end.x), pcbnew.ToMM(trunk_end.y), (0,))
     # Longest first: the router has no rip-up, so a later net must find its way round earlier ones.
+    near_thumb = min(tkeys, key=lambda k: math.dist(frames[k][:2], (LOAD_SWITCH_AT[0] * sx, LOAD_SWITCH_AT[1])))
     jobs = (
-        ("COL_T", [term(upads[str(pins["columns"]["T"])]), trunk]),
+        # To the thumb nearest the controller, on F.Cu: on B.Cu it would wall in the load switch.
+        ("COL_T", [term(upads[str(pins["columns"]["T"])]), (*xy(thumb_pin2[tkeys[-1]].GetPosition()), (0,))]),
+        # From the load switch to the trunk's end at C5 and to the thumbs' run.
+        ("VLED", terms(lsw["Q1"], "3") + terms(lsw["C1"], "1") + [trunk_to, (*xy(spur[near_thumb][0]), (0, 1))]),
+        # Ground is a pour, but on two layers the long tracks around the controller fence off the
+        # copper that the battery, the load switch, the reset switch and the controller's outer
+        # ground pin sit in. This joins them to each other and to the LEDs' ground at two places.
+        ("GND", terms(j, "2") + terms(lsw["C1"], "2") + terms(lsw["Q2"], "2") + terms(lsw["R2"], "2")
+         + [(*xy(vias[first[3].GetReference(), "3"]), (0, 1)), (*xy(vias[led_of[near_thumb].GetReference(), "3"]), (0, 1)), term(gnd_pin)]
+         + terms(rst, "2")),
         ("RST", [term(upads[str(pins["power"]["rst"])])] + terms(rst, "1")),
         ("LED_EN", [term(upads[str(pins["led_power_enable"])])] + terms(lsw["Q2"], "1") + terms(lsw["R2"], "1")),
         ("BAT_IN", terms(j, "1") + terms(s, "2")),
@@ -970,10 +1114,11 @@ def build(side: str) -> Board:
         power = name in POWER_NETS
         maze.route(B.net(name), ts, RULES["power_track" if power else "track"],
                    (RULES["power_via_diameter" if power else "via_diameter"], RULES["power_via_drill" if power else "via_drill"]))
-    fill_zones(B.b)
+    if maze.square:
+        print(f"{side}: the grid router left {len(maze.square)} corners square or sharper: {maze.square}")
 
     note = pcbnew.PCB_TEXT(B.b)
-    note.SetText(f"{side.upper()} v4 - NOT FOR FAB")
+    note.SetText(f"{side.upper()} v5 - NOT FOR FAB")
     note.SetPosition(to_board(0.0, 70.0))
     note.SetLayer(pcbnew.Cmts_User)
     B.b.Add(note)
@@ -1014,7 +1159,7 @@ def main() -> int:
 def finish(board_path: str) -> int:
     board = pcbnew.LoadBoard(board_path)
     apply_rules(board)
-    fill_zones(board)
+    print(f"{Path(board_path).name}: {stitch(board)} ground stitching vias")
     pcbnew.SaveBoard(board_path, board)
     return 0
 

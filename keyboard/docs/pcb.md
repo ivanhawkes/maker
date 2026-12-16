@@ -1,13 +1,13 @@
 # PCB Design Brief
 
-Status: design started 2026-11-23. **v4 (4-layer, with the case's notches and mounting holes): both boards fully routed by script, DRC clean.**
-Generate and route with `python tools/pcb_generate.py` (no autorouter; about 15 s); the boards
+Status: design started 2026-11-23. **v5 (two layers, 2026-12-16): both boards fully routed by script, DRC clean.**
+Generate and route with `python tools/pcb_generate.py` (no autorouter; about 35 s); the boards
 are written to `pcb/left/left.kicad_pcb` and `pcb/right/right.kicad_pcb`. The
 [fabrication files](#fabrication-outputs-2026-11-24) are generated and checked on the computer;
 nothing is ordered, and the footprints are unverified against parts. Each half has a
 [schematic](#schematic-2026-11-23) drawn from its board: ERC is clean and it matches the board.
 The [electrical review](#electrical-review-2026-11-23) found no routing fault; its six proposals
-were accepted and the board changes [applied](#applied-2026-11-23) the same day. Results are in [v3](#v3-scripted-routing-2026-11-23) and [v4](#v4-notches-and-mounting-holes-2026-11-23); the method, every template and the findings are in
+were accepted and the board changes [applied](#applied-2026-11-23) the same day; it reviewed the four-layer boards, and what two layers change is in [v5](#v5-two-layers-2026-12-16). Results are in [v3](#v3-scripted-routing-2026-11-23), [v4](#v4-notches-and-mounting-holes-2026-11-23) and [v5](#v5-two-layers-2026-12-16); the method, every template and the findings are in
 [pcb-routing.md](pcb-routing.md). Check a generated board with `python tools/pcb_check.py`.
 This brief collects
 the owner's decisions, the proposed electrical design, and how the boards will be generated
@@ -19,8 +19,8 @@ and checked. Decisions are marked **Decided**; everything else is a proposal unt
   the USB plug, four M3 mounting holes, and more overhang for the power switch's slider
   ([v4](#v4-notches-and-mounting-holes-2026-11-23)).
 - **Changed (owner, 2026-12-16): two layers only**, with routing rules, in the
-  [decision record](decisions.md#decision-record). The left board file is two layers, being
-  routed by hand; the right board, the script and the text below are still the four-layer design.
+  [decision record](decisions.md#decision-record). Both boards are generated on two layers
+  ([v5](#v5-two-layers-2026-12-16)). Sections dated before 2026-12-16 describe the four-layer boards.
 - **Decided (2026-11-23), now superseded:** four layers: signals outside, a GND plane (In1.Cu)
   and a VLED plane (In2.Cu) inside. Two layers left 48 and 58 connections unrouted.
 - **Decided (2026-11-23):** on the right half the nice!nano mounts upside down (components
@@ -589,7 +589,7 @@ Nix store are read-only there.
   PY=$(echo "$K" | grep 'python3-3.14.*-env$')/bin/python3
   YAML=$(dirname "$(dirname "$(python3 -c 'import yaml; print(yaml.__file__)')")")
   export PYTHONPATH=$(echo "$K" | grep 'kicad-base-10')/lib/python3.14/site-packages:$YAML
-  "$PY" tools/pcb_generate.py && "$PY" tools/pcb_check.py    # about 15 s, then about 40 s
+  "$PY" tools/pcb_generate.py && "$PY" tools/pcb_check.py    # about 35 s, then about 40 s
   ```
 - **Datasheet PDFs.** The shell has no `pdftotext`. `nix shell nixpkgs#poppler-utils -c pdftotext
   -layout <file> -` works inside the sandbox and is the cheap way to read dimension tables. The
@@ -608,7 +608,9 @@ Nix store are read-only there.
   Pass one side per process to route both in parallel.
 - Review: `python tools/pcb_review.py` reads both boards and prints the figures used in the
   [electrical review](#electrical-review-2026-11-23). It also checks the nets against
-  `pcb/pins.yaml` and this brief, and exits 1 if they differ. It changes nothing.
+  `pcb/pins.yaml` and this brief, and the tracks against the routing rules of 2026-12-16 (no
+  corner square or sharper, no junction under 90°, F.Cu mostly up and down, B.Cu mostly
+  across), and exits 1 if any differ. It changes nothing.
 - Schematic: `python tools/sch_generate.py` (KiCad's Python) draws both schematics from the
   boards; `tools/pcb_generate.py` runs it at the end. `tools/pcb_check.py` runs ERC and the
   parity check with the DRC.
@@ -664,6 +666,10 @@ Read from the datasheets, not tried on parts.
   the 12-way sockets and takes no pin. Do not bridge the BOOST jumper (see the review item below).
 
 ## Electrical Review (2026-11-23)
+
+**This reviewed the four-layer boards.** On two layers the planes are gone, so its rows on
+the planes, the drop to VLED and the per-LED capacitors no longer hold as written: see
+[v5](#v5-two-layers-2026-12-16).
 
 A review by Claude of the v3 boards as generated (fingerprints left `a8ecd0e7cc062915`, right
 `125e64f16522f208`; DRC re-run the same day: 0 unconnected, 0 errors). It is a paper review plus
@@ -920,6 +926,74 @@ The owner asked for the three changes that the [case design](case.md) suggested.
 
 The 1:1 prints in `pcb/print/` and the case in `cad/case/` are regenerated from these boards.
 
+## v5: Two Layers (2026-12-16)
+
+The owner's decision of 2026-12-16 ([decision record](decisions.md#decision-record)): two
+copper layers; corners of 45°, none square or sharper; F.Cu mostly up and down the board and
+B.Cu mostly across; vias joining the two ground pours, added last. Both boards are generated
+again by `tools/pcb_generate.py`. The left board's part-finished hand routing is replaced;
+it is in git at `a8cc4be`. **Simulation only: nothing is built, measured or ordered, and the
+boards still carry "NOT FOR FAB".** Parts, positions, nets, pins and the schematics are unchanged.
+
+| What | How, in `tools/pcb_generate.py` and `tools/pcb_maze.py` |
+| --- | --- |
+| Layers | Two. One GND zone on F.Cu and B.Cu replaces the inner planes: clearance 0.5 mm, thermal gap 0.5 mm, spoke 0.5 mm (`POUR`), the values of the owner's hand-made left board |
+| Corners | Each scripted track is one polyline, and every corner of 127° or sharper is cut 0.6 mm back along each leg (`bevel`), stopping short of a junction. The grid router replaces its staircases by one diagonal and one straight leg and cuts its corners the same way; a branch leaves the track it joins square to it |
+| VLED | Routed, in the Power class: a 0.5 mm trunk on B.Cu across the columns, in the free band above the bottom-row keys; a 0.25 mm branch up each column on F.Cu, since 0.5 mm does not fit past the LED pads; a 0.25 mm run along the thumbs. The router feeds the trunk and the thumbs from Q1 at 0.5 mm |
+| Ground | Every SMD ground pad has its own via. The tracks round the controller fence off the pour that the battery connector, load switch, reset switch and the controller's outer ground pin sit in, so the router joins those, and two LEDs' ground vias, with 0.5 mm track. That pin (pad 14) joins the pour solid, not by spokes |
+| Stitching vias | `stitch`, in the `--finish` step, after all routing and a first fill: a 0.8/0.4 mm via on a staggered 10 mm grid wherever both layers have pour under the whole via and no other hole is within 0.45 mm. Islands are removed and the pour filled again |
+
+**VLED width** (owner asked, 2026-12-16; estimates, not measured). From the LED's datasheet
+(`parts/datasheets/SK6812MINI-E_Opsco_rev02.pdf`): 12 mA a colour and about 1 mA static, so 28
+LEDs draw 1.04 A at full white and 0.23 A at the firmware's 20 % brightness cap
+(`CONFIG_ZMK_RGB_UNDERGLOW_BRT_MAX=20`). By IPC-2221 for 1 oz outer copper, 0.25 mm carries
+0.88 A and 0.5 mm 1.45 A at a 10 °C rise. A column branch carries four LEDs, 0.15 A at most.
+Modelled from the LED positions, not taken from the routed copper, the drop to the furthest
+LED is about 20 mV with the cap and 91 mV without; as one 0.25 mm chain it would be 150 and
+680 mV. The cap is firmware: a build without it can draw the full 1.04 A.
+
+Commands, from `keyboard/` with KiCad 10.0.8's Python ([running the tools](#running-the-tools)):
+`"$PY" tools/pcb_generate.py` (about 35 s), `tools/pcb_check.py`, `tools/pcb_review.py`,
+`tools/case_board.py`, `tools/zmk_generate.py --check`, `tools/fab_generate.py`, and the 1:1
+prints. All exited 0.
+
+| Check (KiCad 10.0.8) | Left | Right |
+| --- | --- | --- |
+| Generator | 100 footprints, 76 nets | 100 footprints, 76 nets |
+| Unconnected / DRC errors | 0 / 0 | 0 / 0 |
+| Schematic parity differences / ERC | 0 / clean; the schematic file is unchanged | 0 / clean; unchanged |
+| DRC warnings | `lib_footprint_mismatch` 57, `silk_over_copper` 57, `silk_overlap` 33, `text_height` 48, `silk_edge_clearance` 9 | As left, but `silk_over_copper` 53 |
+| Tracks / vias, of them stitching | 1203 / 205, 40 | 1193 / 218, 53 |
+| Fingerprint, the same in a scratch copy and here | `8ef1a2e8a96c1c3b` | `bae99bd87ea99169` |
+| Corners square or sharper, junctions under 90° | 0 | 0 |
+| F.Cu track length: up and down / across / diagonal | 74 / 16 / 10 % | 79 / 13 / 8 % |
+| B.Cu track length: up and down / across / diagonal | 20 / 68 / 12 % | 21 / 68 / 12 % |
+| VLED copper | 173 mm at 0.5 mm, 517 mm at 0.25 mm | 191 mm at 0.5 mm, 508 mm at 0.25 mm |
+| GND pour on F.Cu | 5 pieces: 8718, 484, 74, 71 and 0.8 mm² | 3 pieces: 9700, 1.5 and 0.8 mm² |
+| GND pour on B.Cu | 24 pieces, the largest 1239 mm² | 21 pieces, the largest 3552 mm² |
+| Pour under the antenna end | 0 mm² on both layers | 0 mm² on both layers |
+| Netlist (`tools/pcb_review.py`) | Matrix, LED chain and power nets as this brief | The same |
+| Firmware shield | Up to date | Up to date |
+
+What this does not show, and what is open:
+
+- **Ground is no longer a plane.** The front pour is nearly one piece; the back pour is cut into
+  about twenty by the row tracks, each joined to the front through vias. KiCad counts every
+  piece connected. The resistance and inductance of the return paths are not calculated.
+- **Per-LED capacitors.** The [review](#electrical-review-2026-11-23) left them out because the
+  supply and return were planes. That reason is gone. Boards of this kind on two layers
+  commonly omit them, and C1 stays, but it is not re-estimated here: **open, for the owner.**
+- The drop from the battery to VLED is not re-measured from the routed copper.
+- LED data runs beside column tracks for 108 mm (left) and 93 mm (right) in all, the longest
+  single run 10.6 mm at a 0.26 mm gap, as before, but no longer over a plane.
+- KiCad's own "Update PCB from Schematic" was not run on these boards; the parity check above
+  is `kicad-cli`'s.
+- Each KiCad project file lost its `erc` and `schematic` sections, which were the same on both
+  halves: KiCad's defaults, written again when the schematic is next saved.
+- The [fabrication files](#fabrication-outputs-2026-11-24), the 1:1 prints in `pcb/print/` and
+  the case's board files (`cad/case/board-*.json`) are regenerated from these boards. The case
+  models are not: no part or outline moved.
+
 ## Charger Check Against The Datasheet (2026-11-24)
 
 **This applies to a genuine nice!nano v2 only.** The board bought is a clone with a different
@@ -982,13 +1056,16 @@ Generated and checked on the computer only. **Nothing is ordered or sent, and th
 approval to order.** The bought parts are still to be measured against the 1:1 prints, the
 board house is not chosen, and both houses' rule pages are to be re-read first.
 
+**Regenerated 2026-12-16** from the two-layer boards ([v5](#v5-two-layers-2026-12-16)); the
+files and the check figures below are that run's. The inner-layer Gerbers are gone.
+
 `"$PY" tools/fab_generate.py` (KiCad's Python, as for the generator; about 8 s) writes, for
 each half, into `pcb/fab/`:
 
 | File | What |
 | --- | --- |
-| `<side>-gerbers.zip` | What a board house is sent: the 11 Gerbers and 2 drill files below, and nothing else |
-| `<side>/<side>-F_Cu.gtl`, `-In1_Cu.g1`, `-In2_Cu.g2`, `-B_Cu.gbl` | Copper, in stack order: front, GND plane, VLED plane, back |
+| `<side>-gerbers.zip` | What a board house is sent: the 9 Gerbers and 2 drill files below, and nothing else |
+| `<side>/<side>-F_Cu.gtl`, `-B_Cu.gbl` | Copper: front and back |
 | `-F_Paste.gtp`, `-B_Paste.gbp`, `-F_Silkscreen.gto`, `-B_Silkscreen.gbo`, `-F_Mask.gts`, `-B_Mask.gbs` | Paste, silkscreen and mask |
 | `-Edge_Cuts.gm1` | The outline, and the 28 LED cut-outs inside it |
 | `-PTH.drl`, `-NPTH.drl` | Plated and non-plated holes, Excellon, millimetres |
@@ -1009,19 +1086,19 @@ own small parsers and compared with the board as `pcbnew` reads it:
 | Check | Left | Right |
 | --- | --- | --- |
 | Copper zones filled as saved | Yes | Yes |
-| 11 Gerbers and 2 drill files written; every layer but F.Paste drawn | Yes | Yes |
+| 9 Gerbers and 2 drill files written; every layer but F.Paste drawn | Yes | Yes |
 | Outline's extent is the board's | 165.53 × 114.32 mm | 165.53 × 114.32 mm |
-| Hole sizes and counts as on the board | 320: 109 × 0.3, 39 × 0.4, 2 × 0.75, 24 × 1.0, 56 × 3.0 plated; 2 × 0.9, 56 × 1.75, 4 × 3.2, 28 × 3.988 not | 316: as left but 103 × 0.3 and 41 × 0.4 |
+| Hole sizes and counts as on the board | 377: 110 × 0.3, 95 × 0.4, 2 × 0.75, 24 × 1.0, 56 × 3.0 plated; 2 × 0.9, 56 × 1.75, 4 × 3.2, 28 × 3.988 not | 390: as left but 111 × 0.3 and 107 × 0.4 |
 | Every hole inside the outline | Yes | Yes |
-| Every plated hole on a pad or via of F.Cu and of B.Cu (drills and copper share an origin and a hand) | 230 of 230 | 226 of 226 |
+| Every plated hole on a pad or via of F.Cu and of B.Cu (drills and copper share an origin and a hand) | 287 of 287 | 300 of 300 |
 | Placement file lists every placed part on the board's side | 95 | 95 |
 
-- **The checks can fail** (tried once, by hand, 2026-11-24): the left drill file against the
-  right board's copper, moved 1 mm and mirrored each put all 230 plated holes off a pad, and
-  the hole counts differed.
+- **The checks can fail** (tried once, by hand, 2026-11-24, on the v4 files): the left drill
+  file against the right board's copper, moved 1 mm and mirrored each put all 230 plated holes
+  off a pad, and the hole counts differed.
 - **`tools/fab_generate.py --check`** fails when a board file's sha256 is not the one in
   `report.txt`: the files in `pcb/fab/` are then older than the board. Run it before an order.
-- **Read back with a second program:** gerbonara 1.6.3 (`nix shell
+- **Read back with a second program, on the v4 files only; not repeated for v5:** gerbonara 1.6.3 (`nix shell
   nixpkgs#python3Packages.gerbonara -c gerbonara layers pcb/fab/left-gerbers.zip`, and `render
   --top` or `--bottom`) names every layer correctly from the zip alone, inner layers 1 and 2
   included, finds 230 + 90 and 226 + 90 holes, and gives the same outline. Its pictures of
@@ -1030,14 +1107,14 @@ own small parsers and compared with the board as `pcbnew` reads it:
   a macro with spare parameters) are about KiCad's style, not faults. gerbv, the usual
   viewer, is marked broken in nixpkgs.
 - `tools/pcb_check.py` at the same boards: 0 unconnected, 0 errors, parity and ERC clean,
-  fingerprints `6baa8230127f6a1d` and `2f7fbd9eff4a3a65` as in v4.
+  fingerprints `8ef1a2e8a96c1c3b` and `bae99bd87ea99169` as in v5.
 
 **Found while making them:**
 
 - KiCad counts a reference that does not end in a number as unannotated, and `kicad-cli`'s ERC
   does not report it. **Fixed 2026-12-16 (owner):** `SW_PWR` and `SW_RST` are now `SW_PWR1` and
   `SW_RST1` in the schematics, boards and scripts, and `tools/sch_generate.py` stops on a
-  reference without a number. `pcb/fab/` was made before this and has the old names.
+  reference without a number. `pcb/fab/` has the new names since 2026-12-16.
 - The parts list has what is soldered to the board. The controller, its sockets and pins and
   the battery are not in it (the controller is marked as not a part to buy with the board):
   the [provisional parts list](#provisional-parts-list-2026-11-23) is still the buying list.
@@ -1048,15 +1125,13 @@ own small parsers and compared with the board as `pcbnew` reads it:
 - The Gerbers' project line reads `rev?`: the boards have no revision in their title block.
 - C1's value on the board reads 10 V; the part in the buying list is rated 25 V, which is
   the same or better. The text could be brought into line in the generator. Not changed.
-- Each board is over 100 mm both ways and has four layers, so it is outside the houses'
-  cheapest size band. Prices are not looked up.
-- The inner layers' file names end `.g1` and `.g2`. Say the stack order on the order form
-  all the same: F.Cu, In1 (GND), In2 (VLED), B.Cu.
+- Each board is over 100 mm both ways, so it is outside the houses' cheapest size band.
+  Prices are not looked up.
 
 **Before an order** (the owner orders; ask first): measure the parts against the 1:1 prints;
 choose the house and re-read its [rules](#fab-house-design-rules-2026-11-23); run
 `tools/pcb_check.py`, then `tools/fab_generate.py`; load each zip into the house's own viewer
-and compare it with KiCad; give 4 layers, 1.6 mm, the stack order, and the answer on
+and compare it with KiCad; give 2 layers, 1.6 mm, and the answer on
 non-plated socket holes ([open items](#open-items)); check what the 28 cut-outs inside the
 outline cost; and order a solder-paste stencil for each board, bottom side.
 
