@@ -132,6 +132,9 @@ def review(side: str) -> list[str]:
 
     # --- netlist: power and the load switch
     on_pad = "1" if side == "left" else "3"
+    bypass = {r for r in fps if r[0] == "C" and r[1:].isdigit()} - {"C1", "C2"}   # one a column and one by the thumbs
+    if len(bypass) != 7:
+        bad.append(f"VLED bypass capacitors: {sorted(bypass)}, not 7")
     expect = {
         "BAT_IN": {"J1.1", "SW_PWR1.2"},
         "VBAT": {f"SW_PWR1.{on_pad}", f"U1.{pins['power']['raw']}", "Q1.2", "R1.1", "C2.1"},
@@ -139,8 +142,8 @@ def review(side: str) -> list[str]:
         "LED_GATE_DRV": {"Q2.3"},                 # and the other
         "LED_EN": {f"U1.{pins['led_power_enable']}", "Q2.1", "R2.1"},
         "RST": {f"U1.{pins['power']['rst']}", "SW_RST1.1"},
-        "VLED": {"Q1.3", "C1.1"} | {f"{l}.1" for l in chain},
-        "GND": {"J1.2", "Q2.2", "R2.2", "C1.2", "SW_RST1.2"} | {f"U1.{p}" for p in pins["power"]["gnd"]} | {f"{l}.3" for l in chain},
+        "VLED": {"Q1.3", "C1.1"} | {f"{l}.1" for l in chain} | {f"{c}.1" for c in bypass},
+        "GND": {"J1.2", "Q2.2", "R2.2", "C1.2", "SW_RST1.2"} | {f"U1.{p}" for p in pins["power"]["gnd"]} | {f"{l}.3" for l in chain} | {f"{c}.2" for c in bypass},
     }
     if {net_of("R3", "1"), net_of("R3", "2")} != {"LED_GATE", "LED_GATE_DRV"}:
         bad.append(f"R3: nets {net_of('R3', '1')}, {net_of('R3', '2')}")

@@ -145,7 +145,9 @@ LiPo (protected cell) ── JST-PH ── slide switch ── nice!nano RAW (= 
 
   R3 and C2 are the soft start and R4 the data resistor, added after the
   [electrical review](#applied-2026-11-23). R3 and R4 are in series: each needs its resistor or
-  a 0 Ω link, or the LEDs stay off. C2 may be left off.
+  a 0 Ω link, or the LEDs stay off. C2 may be left off. C3 to C9, 100 nF each from VLED to
+  ground along the LEDs' supply, came with the two-layer board
+  ([rev. 0.1](#rev-01-bypass-capacitors-and-marks-2026-12-16)).
 
   Q2 is needed because a 3.3 V GPIO cannot turn the P-MOSFET fully off when its source is at
   4.2 V. R2 keeps the LEDs off while the controller is off or resetting. Passives are 1206
@@ -154,8 +156,8 @@ LiPo (protected cell) ── JST-PH ── slide switch ── nice!nano RAW (= 
   4.2 V; the controller drives 3.3 V); about 1 mA each when dark, so about 28 mA per half,
   hence the hardware switch; 12 mA per colour channel. Below 3.7 V of battery the LEDs are out
   of specification: colours may shift or fail. A brightness cap in firmware is required.
-- **VLED width:** signal width (0.25 mm). At the 0.5 mm power width Freerouting could not pass
-  between the LED pads.
+- **VLED width:** a 0.5 mm trunk and 0.25 mm branches since 2026-12-16
+  ([v5](#v5-two-layers-2026-12-16)); 0.5 mm does not fit between the LED pads.
 - **To check on the bench:** DIN at a full battery (4.2 V), and the controller staying up when
   Q1 switches C1 and the LEDs on (inrush).
 - **Firmware (to verify):** ZMK's external-power control on P0.31 instead of the board's
@@ -227,6 +229,7 @@ prices: the diodes, transistors, resistors, capacitors, connectors and the two s
 | Resistor 10 kΩ 1 % 1206 (R3) | 10 | 10 | Yageo RC1206FR-0710KL (unverified) | unverified | unverified | Soft start. Value to settle on the bench; 0 Ω removes it |
 | Resistor 470 Ω 1 % 1206 (R4) | 10 | 10 | Yageo RC1206FR-07470RL (unverified) | unverified | unverified | LED data |
 | Capacitor 1 µF 16 V or more, X7R, 1206 (C2) | 10 | 10 | To choose | — | — | Soft start; optional |
+| Capacitor 100 nF 16 V or more, X7R, 1206 (C3–C9) | 20 | 70 | To choose | — | — | VLED bypass, 7 a board (2026-12-16). Only needed with the LEDs |
 | JST-PH 2-pin side entry (J1) | 4 | 10 | JST S2B-PH-K-S(LF)(SN) | 306-S2BPHKSLFSNPP | 455-1719-ND | |
 | Slide switch SPDT (SW_PWR1) | 4 | 10 | C&K PCM12SMTR | 611-PCM12SMTR | Obsolete there | Buy at Mouser. DigiKey's suggested replacement does not fit the footprint |
 | Tactile switch (SW_RST1) | 4 | 10, and 1 a dongle | E-Switch TL3342F160QG | 612-TL3342F160 | EG2531CT-ND | One of the four is the dongle's reset ([dongle-case.md](dongle-case.md)), which leaves one spare |
@@ -298,6 +301,32 @@ silkscreen before connecting, and check its charge rating against the nice!nano'
 **Gate before ordering:** ERC and DRC are clean, every footprint is checked against its
 datasheet, the matrix and pin map match the ZMK shield, the owner has reviewed the board, and
 the owner has approved the order.
+
+### Marks A Board House Adds, And Ours (2026-12-16)
+
+**JLCPCB's order number.** Read on 2026-12-16 from JLCPCB's help page "How to mark on PCB?"
+(<https://jlcpcb.com/help/article/How-to-mark-on-PCB>, last updated 22 May 2026); their older
+page on removing the order number no longer exists. To re-read before an order:
+
+- JLCPCB has printed **no order number since May 2026, and no mark at all by default.** Nothing
+  needs to be placed, and nothing is chosen for us.
+- **Do not add the text `JLCJLCJLCJLC`** to the silkscreen. That was the old way to say where
+  the order number went; the page now says not to.
+- A serial number or 2D barcode (QR or Data Matrix; 5, 8 or 10 mm square) is an option, described
+  as free. To say where it goes: choose "Specify Position" when ordering and draw a **solid
+  rectangle on the silkscreen** the size of the mark: 2 × 10 mm for a number alone, or the
+  barcode's square (a number then goes below it). Without the rectangle the mark is not put
+  there; with no position given they pick an empty area. The page suggests the "confirm
+  production file" option, which shows the mark before the boards are made.
+- The page gives no minimum text size. PCBWay's marks are not looked up.
+
+**Decided (owner, 2026-12-16): no JLCPCB mark; it is optional now.** Ask for none when
+ordering. **On the boards since rev. 0.1 (owner asked; Claude chose the place):** the owner's initials `ILH` and
+`rev. 0.1` go on the front silkscreen (the switch side), two lines of 1.5 mm text, in the open
+area below the middle columns and above the thumb keys: plan (−8, −22) on the left half,
+mirrored on the right. A 16 × 7 mm block there is clear of every part, hole and via by 1.1 mm
+on both faces of both boards (measured on the v5 boards). The revision also goes in the
+title block, which the Gerbers' `rev?` line reads.
 
 ## v1 Routing Results (2026-11-23)
 
@@ -981,8 +1010,8 @@ What this does not show, and what is open:
   about twenty by the row tracks, each joined to the front through vias. KiCad counts every
   piece connected. The resistance and inductance of the return paths are not calculated.
 - **Per-LED capacitors.** The [review](#electrical-review-2026-11-23) left them out because the
-  supply and return were planes. That reason is gone. Boards of this kind on two layers
-  commonly omit them, and C1 stays, but it is not re-estimated here: **open, for the owner.**
+  supply and return were planes. That reason is gone. **Decided the same day:** not one an LED,
+  but seven a half ([rev. 0.1](#rev-01-bypass-capacitors-and-marks-2026-12-16)).
 - The drop from the battery to VLED is not re-measured from the routed copper.
 - LED data runs beside column tracks for 108 mm (left) and 93 mm (right) in all, the longest
   single run 10.6 mm at a 0.26 mm gap, as before, but no longer over a plane.
@@ -993,6 +1022,59 @@ What this does not show, and what is open:
 - The [fabrication files](#fabrication-outputs-2026-11-24), the 1:1 prints in `pcb/print/` and
   the case's board files (`cad/case/board-*.json`) are regenerated from these boards. The case
   models are not: no part or outline moved.
+
+## Rev. 0.1: Bypass Capacitors And Marks (2026-12-16)
+
+Three additions to the v5 boards, in `tools/pcb_generate.py`; both boards generated again.
+**Simulation only: nothing is built, measured or ordered.**
+
+**Bypass capacitors (decided, owner, on Claude's recommendation).** Seven 100 nF 1206
+capacitors a half from VLED to ground, bottom side: C3 to C8 where each column's branch leaves
+the trunk (C0 to C5 in that order), between the two lowest key rows, and C9 below the LED of
+the thumb key nearest the load switch. Each has its own ground via; the router brings VLED to
+C9. Why seven and not one an LED:
+
+- The LED's datasheet shows 100 nF at every LED, and electronics forums repeat it. Builders
+  often report leaving them out without trouble, and a capacitor for each group of LEDs, with
+  bulk capacitance where power enters, is a common middle way (web searches, 2026-12-16: forum
+  threads on EEVblog, element14 and Reddit; anecdotes, not measurements). That the well-known
+  split keyboards with these LEDs have none is Claude's recollection, not checked.
+- The firmware's 20 % cap lowers the average current, not the size of each switching edge:
+  brightness is a duty cycle, so an LED still switches up to about 36 mA. On a 0.25 mm branch
+  that is tens of millivolts a LED (estimate, not measured). A fault here would show as flicker
+  or a wrong colour, not as damage.
+- With no plane, a capacitor at the foot of each branch gives the four LEDs on it a short
+  return. The part is not chosen: 100 nF, 16 V or more, X7R, 1206.
+
+**Marks.** `ILH` and `rev. 0.1` on the front silkscreen
+([where and why](#marks-a-board-house-adds-and-ours-2026-12-16)), and revision 0.1 in the title
+block of each board and schematic, so the Gerbers' project line no longer reads `rev?`.
+
+| Check (KiCad 10.0.8) | Left | Right |
+| --- | --- | --- |
+| Generator | 107 footprints, 76 nets | 107 footprints, 76 nets |
+| Unconnected / DRC errors | 0 / 0 | 0 / 0 |
+| Schematic parity differences / ERC | 0 / clean | 0 / clean |
+| DRC warnings | As v5 | As v5 |
+| Tracks / vias, of them stitching | 1232 / 210, 38 | 1224 / 223, 50 |
+| Fingerprint, the same in a scratch copy and here | `40ab6cd9b1b706ca` | `1109ce46b7c6ba29` |
+| Corners square or sharper, junctions under 90° | 0 | 0 |
+| Layer directions | As v5 | As v5 |
+| VLED copper | 265 mm at 0.5 mm, 517 mm at 0.25 mm | 284 mm at 0.5 mm, 508 mm at 0.25 mm |
+| Netlist (`tools/pcb_review.py`), now with the seven capacitors | As this brief | As this brief |
+| Firmware shield | Up to date | Up to date |
+
+- The schematics gain a row of seven capacitors and the revision; `tools/pcb_review.py` fails
+  unless there are seven, each from VLED to GND.
+- The fabrication files, the 1:1 prints and `cad/case/board-*.json` are regenerated.
+- **Both cases are regenerated too** (`tools/case_generate.py`, `tools/wedge_generate.py` and
+  `tools/case_retro_generate.py`, FreeCAD 1.1.4; all checks pass). The posts under the board are
+  placed clear of every part, and with the capacitors one post goes: 25, not 26. A tray printed
+  from the earlier files would not suit these boards.
+- KiCad's "Update PCB from Schematic", run by the owner on the left board: 0 warnings, 0 errors,
+  no part added or moved; it updated only each part's sheet name, sheet file and footprint filters.
+- Not checked: the capacitors' height against the tray (the generator allows 2 mm under the
+  board for every bottom part), and a real part against the footprint.
 
 ## Charger Check Against The Datasheet (2026-11-24)
 
@@ -1056,8 +1138,9 @@ Generated and checked on the computer only. **Nothing is ordered or sent, and th
 approval to order.** The bought parts are still to be measured against the 1:1 prints, the
 board house is not chosen, and both houses' rule pages are to be re-read first.
 
-**Regenerated 2026-12-16** from the two-layer boards ([v5](#v5-two-layers-2026-12-16)); the
-files and the check figures below are that run's. The inner-layer Gerbers are gone.
+**Regenerated 2026-12-16** from the two-layer boards at
+[rev. 0.1](#rev-01-bypass-capacitors-and-marks-2026-12-16); the files and the check figures
+below are that run's. The inner-layer Gerbers are gone.
 
 `"$PY" tools/fab_generate.py` (KiCad's Python, as for the generator; about 8 s) writes, for
 each half, into `pcb/fab/`:
@@ -1069,7 +1152,7 @@ each half, into `pcb/fab/`:
 | `-F_Paste.gtp`, `-B_Paste.gbp`, `-F_Silkscreen.gto`, `-B_Silkscreen.gbo`, `-F_Mask.gts`, `-B_Mask.gbs` | Paste, silkscreen and mask |
 | `-Edge_Cuts.gm1` | The outline, and the 28 LED cut-outs inside it |
 | `-PTH.drl`, `-NPTH.drl` | Plated and non-plated holes, Excellon, millimetres |
-| `-pos.csv` | Placement file: 95 parts, 92 of them on the bottom |
+| `-pos.csv` | Placement file: 102 parts, 99 of them on the bottom |
 | `-bom.csv` | Parts list, written from the board |
 | `-job.gbrjob` | KiCad's job file; not in the zip |
 | `report.txt` | What the run printed, and each board file's sha256 |
@@ -1088,10 +1171,10 @@ own small parsers and compared with the board as `pcbnew` reads it:
 | Copper zones filled as saved | Yes | Yes |
 | 9 Gerbers and 2 drill files written; every layer but F.Paste drawn | Yes | Yes |
 | Outline's extent is the board's | 165.53 × 114.32 mm | 165.53 × 114.32 mm |
-| Hole sizes and counts as on the board | 377: 110 × 0.3, 95 × 0.4, 2 × 0.75, 24 × 1.0, 56 × 3.0 plated; 2 × 0.9, 56 × 1.75, 4 × 3.2, 28 × 3.988 not | 390: as left but 111 × 0.3 and 107 × 0.4 |
+| Hole sizes and counts as on the board | 382: 110 × 0.3, 100 × 0.4, 2 × 0.75, 24 × 1.0, 56 × 3.0 plated; 2 × 0.9, 56 × 1.75, 4 × 3.2, 28 × 3.988 not | 395: as left but 111 × 0.3 and 112 × 0.4 |
 | Every hole inside the outline | Yes | Yes |
-| Every plated hole on a pad or via of F.Cu and of B.Cu (drills and copper share an origin and a hand) | 287 of 287 | 300 of 300 |
-| Placement file lists every placed part on the board's side | 95 | 95 |
+| Every plated hole on a pad or via of F.Cu and of B.Cu (drills and copper share an origin and a hand) | 292 of 292 | 305 of 305 |
+| Placement file lists every placed part on the board's side | 102 | 102 |
 
 - **The checks can fail** (tried once, by hand, 2026-11-24, on the v4 files): the left drill
   file against the right board's copper, moved 1 mm and mirrored each put all 230 plated holes
@@ -1107,7 +1190,7 @@ own small parsers and compared with the board as `pcbnew` reads it:
   a macro with spare parameters) are about KiCad's style, not faults. gerbv, the usual
   viewer, is marked broken in nixpkgs.
 - `tools/pcb_check.py` at the same boards: 0 unconnected, 0 errors, parity and ERC clean,
-  fingerprints `8ef1a2e8a96c1c3b` and `bae99bd87ea99169` as in v5.
+  fingerprints `40ab6cd9b1b706ca` and `1109ce46b7c6ba29` as in rev. 0.1.
 
 **Found while making them:**
 
@@ -1120,9 +1203,9 @@ own small parsers and compared with the board as `pcbnew` reads it:
   the [provisional parts list](#provisional-parts-list-2026-11-23) is still the buying list.
 - Silkscreen: the labels `R3` and `Q2` lie partly over R3's pads on the bottom, and are now
   clipped there. Legible, but they could be moved in the generator. Not changed.
-- F.Paste has only SW_PWR1's and SW_RST1's pads (11 openings); the other 242 are on the bottom.
+- F.Paste has only SW_PWR1's and SW_RST1's pads (11 openings); the other 256 are on the bottom.
   A stencil for the bottom alone covers all but those two parts.
-- The Gerbers' project line reads `rev?`: the boards have no revision in their title block.
+- The Gerbers' project line read `rev?`. **Fixed 2026-12-16:** the title block carries revision 0.1.
 - C1's value on the board reads 10 V; the part in the buying list is rated 25 V, which is
   the same or better. The text could be brought into line in the generator. Not changed.
 - Each board is over 100 mm both ways, so it is outside the houses' cheapest size band.
@@ -1133,7 +1216,8 @@ choose the house and re-read its [rules](#fab-house-design-rules-2026-11-23); ru
 `tools/pcb_check.py`, then `tools/fab_generate.py`; load each zip into the house's own viewer
 and compare it with KiCad; give 2 layers, 1.6 mm, and the answer on
 non-plated socket holes ([open items](#open-items)); check what the 28 cut-outs inside the
-outline cost; and order a solder-paste stencil for each board, bottom side.
+outline cost; ask for no added mark ([marks](#marks-a-board-house-adds-and-ours-2026-12-16));
+and order a solder-paste stencil for each board, bottom side.
 
 ## Open Items
 

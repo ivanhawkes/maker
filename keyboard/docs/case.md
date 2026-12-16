@@ -14,7 +14,7 @@ Three printed parts a half, and no fasteners on show:
 
 | Part | What it does |
 | --- | --- |
-| **Tray** | Floor, walls, 26 posts under the board and a wider one under each of its four mounting holes, the battery bay. The board drops in from above |
+| **Tray** | Floor, walls, 25 posts under the board and a wider one under each of its four mounting holes, the battery bay. The board drops in from above |
 | **Plate** | 1.6 mm switch plate, inlaid flush with the tray's rim. Two M3 × 8 screws come up through the board's holes H1 and H2 into bosses under it, and its outer edge hooks under a dovetail in the rim |
 | **Lid** | Raised cover over the controller, battery connector and battery. Four M3 × 12 screws from below hold it: two in the battery lobe, and two through the board's holes H3 and H4 into bosses that stand on the board. Its skirt clamps the plate's inner edge |
 

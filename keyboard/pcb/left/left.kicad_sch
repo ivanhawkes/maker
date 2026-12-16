@@ -6,6 +6,7 @@
 	(paper "A2")
 	(title_block
 		(title "Split keyboard, left half")
+		(rev "0.1")
 		(comment 1 "Generated from the board by tools/sch_generate.py. Do not edit.")
 	)
 	(lib_symbols
@@ -11627,6 +11628,1100 @@
 		(instances
 			(project "left"
 				(path "/46c48ee1-b06d-55c9-9d17-fd7c08e5a1ff" (reference "#PWR63") (unit 1))
+			)
+		)
+	)
+	(text "VLED bypass: one where each column's branch leaves the trunk, and one by the thumbs."
+		(exclude_from_sim no)
+		(at 406.4 231.14 0)
+		(effects
+			(font (size 2.5 2.5))
+			(justify left)
+		)
+		(uuid "4bfe2b53-ce44-506b-978a-b34d1a833ca7")
+	)
+	(symbol
+		(lib_id "keyboard:C")
+		(at 424.18 251.46 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "92dc65d5-1dde-5dc5-9fa9-e4b302b2e3e9")
+		(property "Reference" "C3"
+			(at 427.99 250.19 0)
+			(effects
+				(font (size 1.27 1.27))
+				(justify left)
+			)
+		)
+		(property "Value" "100nF 16V X7R"
+			(at 427.99 252.73 0)
+			(effects
+				(font (size 1 1))
+				(justify left)
+			)
+		)
+		(property "Footprint" "Capacitor_SMD:C_1206_3216Metric_Pad1.33x1.80mm_HandSolder"
+			(at 424.18 251.46 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 424.18 251.46 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Description" ""
+			(at 424.18 251.46 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(pin "1" (uuid "db52b6cb-0e4d-536d-a398-b5aa16ca0fb5"))
+		(pin "2" (uuid "d73d71c8-7a71-58af-b4e1-f71d9ad93993"))
+		(instances
+			(project "left"
+				(path "/46c48ee1-b06d-55c9-9d17-fd7c08e5a1ff" (reference "C3") (unit 1))
+			)
+		)
+	)
+	(symbol
+		(lib_id "keyboard:VCC")
+		(at 424.18 247.65 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "402d03b0-7786-521b-8a53-1f20ba547cf1")
+		(property "Reference" "#PWR64"
+			(at 424.18 242.57 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Value" "VLED"
+			(at 424.18 243.84 0)
+			(effects
+				(font (size 1 1))
+			)
+		)
+		(property "Footprint" ""
+			(at 424.18 247.65 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 424.18 247.65 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Description" ""
+			(at 424.18 247.65 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(pin "1" (uuid "f017ccf5-ce0a-538b-9fae-070a75a04d0b"))
+		(instances
+			(project "left"
+				(path "/46c48ee1-b06d-55c9-9d17-fd7c08e5a1ff" (reference "#PWR64") (unit 1))
+			)
+		)
+	)
+	(symbol
+		(lib_id "keyboard:GND")
+		(at 424.18 255.27 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "4cfa9c21-2f7c-54f2-99d2-51e357c55535")
+		(property "Reference" "#PWR65"
+			(at 424.18 250.19 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Value" "GND"
+			(at 424.18 259.08 0)
+			(effects
+				(font (size 1 1))
+			)
+		)
+		(property "Footprint" ""
+			(at 424.18 255.27 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 424.18 255.27 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Description" ""
+			(at 424.18 255.27 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(pin "1" (uuid "ac7da3ba-5669-5a31-853c-6e7e6bde5d2d"))
+		(instances
+			(project "left"
+				(path "/46c48ee1-b06d-55c9-9d17-fd7c08e5a1ff" (reference "#PWR65") (unit 1))
+			)
+		)
+	)
+	(symbol
+		(lib_id "keyboard:C")
+		(at 444.5 251.46 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "ec609956-829d-5475-97bd-f0a34af64f4c")
+		(property "Reference" "C4"
+			(at 448.31 250.19 0)
+			(effects
+				(font (size 1.27 1.27))
+				(justify left)
+			)
+		)
+		(property "Value" "100nF 16V X7R"
+			(at 448.31 252.73 0)
+			(effects
+				(font (size 1 1))
+				(justify left)
+			)
+		)
+		(property "Footprint" "Capacitor_SMD:C_1206_3216Metric_Pad1.33x1.80mm_HandSolder"
+			(at 444.5 251.46 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 444.5 251.46 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Description" ""
+			(at 444.5 251.46 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(pin "1" (uuid "a6d114d6-3244-55ba-b816-aabc3240e8a8"))
+		(pin "2" (uuid "165b5da4-b5e5-5a32-b7bb-49e2d00658d2"))
+		(instances
+			(project "left"
+				(path "/46c48ee1-b06d-55c9-9d17-fd7c08e5a1ff" (reference "C4") (unit 1))
+			)
+		)
+	)
+	(symbol
+		(lib_id "keyboard:VCC")
+		(at 444.5 247.65 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "7ddf9c45-7f8c-510c-8e71-196272cc170d")
+		(property "Reference" "#PWR66"
+			(at 444.5 242.57 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Value" "VLED"
+			(at 444.5 243.84 0)
+			(effects
+				(font (size 1 1))
+			)
+		)
+		(property "Footprint" ""
+			(at 444.5 247.65 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 444.5 247.65 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Description" ""
+			(at 444.5 247.65 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(pin "1" (uuid "c4b4bb9f-ae14-5ff6-b814-a22c8bd1d460"))
+		(instances
+			(project "left"
+				(path "/46c48ee1-b06d-55c9-9d17-fd7c08e5a1ff" (reference "#PWR66") (unit 1))
+			)
+		)
+	)
+	(symbol
+		(lib_id "keyboard:GND")
+		(at 444.5 255.27 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "b3bcf003-c9db-578d-b2ca-9a0bd9397e94")
+		(property "Reference" "#PWR67"
+			(at 444.5 250.19 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Value" "GND"
+			(at 444.5 259.08 0)
+			(effects
+				(font (size 1 1))
+			)
+		)
+		(property "Footprint" ""
+			(at 444.5 255.27 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 444.5 255.27 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Description" ""
+			(at 444.5 255.27 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(pin "1" (uuid "977e0e8d-03e8-5271-8458-c952f46592d7"))
+		(instances
+			(project "left"
+				(path "/46c48ee1-b06d-55c9-9d17-fd7c08e5a1ff" (reference "#PWR67") (unit 1))
+			)
+		)
+	)
+	(symbol
+		(lib_id "keyboard:C")
+		(at 464.82 251.46 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "780d1097-97d1-5f89-b439-6fde57abdfee")
+		(property "Reference" "C5"
+			(at 468.63 250.19 0)
+			(effects
+				(font (size 1.27 1.27))
+				(justify left)
+			)
+		)
+		(property "Value" "100nF 16V X7R"
+			(at 468.63 252.73 0)
+			(effects
+				(font (size 1 1))
+				(justify left)
+			)
+		)
+		(property "Footprint" "Capacitor_SMD:C_1206_3216Metric_Pad1.33x1.80mm_HandSolder"
+			(at 464.82 251.46 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 464.82 251.46 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Description" ""
+			(at 464.82 251.46 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(pin "1" (uuid "7ec6570b-e118-5696-b5bc-5d4c7b2f5b86"))
+		(pin "2" (uuid "651e40bd-5929-5cc5-adcf-dd90a93b13d8"))
+		(instances
+			(project "left"
+				(path "/46c48ee1-b06d-55c9-9d17-fd7c08e5a1ff" (reference "C5") (unit 1))
+			)
+		)
+	)
+	(symbol
+		(lib_id "keyboard:VCC")
+		(at 464.82 247.65 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "e7310756-b89f-5511-96f0-c30c1f1ff116")
+		(property "Reference" "#PWR68"
+			(at 464.82 242.57 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Value" "VLED"
+			(at 464.82 243.84 0)
+			(effects
+				(font (size 1 1))
+			)
+		)
+		(property "Footprint" ""
+			(at 464.82 247.65 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 464.82 247.65 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Description" ""
+			(at 464.82 247.65 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(pin "1" (uuid "cd6162e3-8567-5d54-9c5a-90dc6204eb62"))
+		(instances
+			(project "left"
+				(path "/46c48ee1-b06d-55c9-9d17-fd7c08e5a1ff" (reference "#PWR68") (unit 1))
+			)
+		)
+	)
+	(symbol
+		(lib_id "keyboard:GND")
+		(at 464.82 255.27 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "2d2bbabc-d108-5d20-a878-854e805bbadb")
+		(property "Reference" "#PWR69"
+			(at 464.82 250.19 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Value" "GND"
+			(at 464.82 259.08 0)
+			(effects
+				(font (size 1 1))
+			)
+		)
+		(property "Footprint" ""
+			(at 464.82 255.27 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 464.82 255.27 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Description" ""
+			(at 464.82 255.27 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(pin "1" (uuid "12d49860-a8a5-5b49-a558-1a2adc8023cb"))
+		(instances
+			(project "left"
+				(path "/46c48ee1-b06d-55c9-9d17-fd7c08e5a1ff" (reference "#PWR69") (unit 1))
+			)
+		)
+	)
+	(symbol
+		(lib_id "keyboard:C")
+		(at 485.14 251.46 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "4d9f27c2-5a1a-52bb-81b3-ea2809912ed4")
+		(property "Reference" "C6"
+			(at 488.95 250.19 0)
+			(effects
+				(font (size 1.27 1.27))
+				(justify left)
+			)
+		)
+		(property "Value" "100nF 16V X7R"
+			(at 488.95 252.73 0)
+			(effects
+				(font (size 1 1))
+				(justify left)
+			)
+		)
+		(property "Footprint" "Capacitor_SMD:C_1206_3216Metric_Pad1.33x1.80mm_HandSolder"
+			(at 485.14 251.46 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 485.14 251.46 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Description" ""
+			(at 485.14 251.46 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(pin "1" (uuid "426d3097-c00a-580e-a2fd-ddc4f6c8dcd9"))
+		(pin "2" (uuid "81662253-2bc4-5535-885c-f037c6c55d6b"))
+		(instances
+			(project "left"
+				(path "/46c48ee1-b06d-55c9-9d17-fd7c08e5a1ff" (reference "C6") (unit 1))
+			)
+		)
+	)
+	(symbol
+		(lib_id "keyboard:VCC")
+		(at 485.14 247.65 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "762a8bdc-dcd3-5f01-8e9c-99e0567f6ac8")
+		(property "Reference" "#PWR70"
+			(at 485.14 242.57 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Value" "VLED"
+			(at 485.14 243.84 0)
+			(effects
+				(font (size 1 1))
+			)
+		)
+		(property "Footprint" ""
+			(at 485.14 247.65 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 485.14 247.65 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Description" ""
+			(at 485.14 247.65 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(pin "1" (uuid "3fa821e9-7425-5050-9529-20f9440ca6f2"))
+		(instances
+			(project "left"
+				(path "/46c48ee1-b06d-55c9-9d17-fd7c08e5a1ff" (reference "#PWR70") (unit 1))
+			)
+		)
+	)
+	(symbol
+		(lib_id "keyboard:GND")
+		(at 485.14 255.27 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "aa42d27f-211a-57e7-ac46-a61641a98cbb")
+		(property "Reference" "#PWR71"
+			(at 485.14 250.19 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Value" "GND"
+			(at 485.14 259.08 0)
+			(effects
+				(font (size 1 1))
+			)
+		)
+		(property "Footprint" ""
+			(at 485.14 255.27 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 485.14 255.27 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Description" ""
+			(at 485.14 255.27 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(pin "1" (uuid "8a6247db-8879-53d0-8a5d-3edc7c525e67"))
+		(instances
+			(project "left"
+				(path "/46c48ee1-b06d-55c9-9d17-fd7c08e5a1ff" (reference "#PWR71") (unit 1))
+			)
+		)
+	)
+	(symbol
+		(lib_id "keyboard:C")
+		(at 505.46 251.46 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "f91e6ed6-7046-5672-ada8-d0212c750a16")
+		(property "Reference" "C7"
+			(at 509.27 250.19 0)
+			(effects
+				(font (size 1.27 1.27))
+				(justify left)
+			)
+		)
+		(property "Value" "100nF 16V X7R"
+			(at 509.27 252.73 0)
+			(effects
+				(font (size 1 1))
+				(justify left)
+			)
+		)
+		(property "Footprint" "Capacitor_SMD:C_1206_3216Metric_Pad1.33x1.80mm_HandSolder"
+			(at 505.46 251.46 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 505.46 251.46 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Description" ""
+			(at 505.46 251.46 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(pin "1" (uuid "bf1d8d67-e373-5ce5-8e7b-b10c212687f5"))
+		(pin "2" (uuid "f6323bbb-94e8-5eb6-8f81-63e00eeb2031"))
+		(instances
+			(project "left"
+				(path "/46c48ee1-b06d-55c9-9d17-fd7c08e5a1ff" (reference "C7") (unit 1))
+			)
+		)
+	)
+	(symbol
+		(lib_id "keyboard:VCC")
+		(at 505.46 247.65 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "f6034728-a70d-5cff-8182-9644da24090e")
+		(property "Reference" "#PWR72"
+			(at 505.46 242.57 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Value" "VLED"
+			(at 505.46 243.84 0)
+			(effects
+				(font (size 1 1))
+			)
+		)
+		(property "Footprint" ""
+			(at 505.46 247.65 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 505.46 247.65 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Description" ""
+			(at 505.46 247.65 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(pin "1" (uuid "c32a1ffd-3691-5a16-a3ce-170022de9c5d"))
+		(instances
+			(project "left"
+				(path "/46c48ee1-b06d-55c9-9d17-fd7c08e5a1ff" (reference "#PWR72") (unit 1))
+			)
+		)
+	)
+	(symbol
+		(lib_id "keyboard:GND")
+		(at 505.46 255.27 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "4ab8fd08-1635-5fb7-9248-9ef9108d35a4")
+		(property "Reference" "#PWR73"
+			(at 505.46 250.19 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Value" "GND"
+			(at 505.46 259.08 0)
+			(effects
+				(font (size 1 1))
+			)
+		)
+		(property "Footprint" ""
+			(at 505.46 255.27 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 505.46 255.27 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Description" ""
+			(at 505.46 255.27 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(pin "1" (uuid "60483152-b129-5430-8308-4ba86b8ec9f2"))
+		(instances
+			(project "left"
+				(path "/46c48ee1-b06d-55c9-9d17-fd7c08e5a1ff" (reference "#PWR73") (unit 1))
+			)
+		)
+	)
+	(symbol
+		(lib_id "keyboard:C")
+		(at 525.78 251.46 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "a9912abd-d990-5169-94c7-e210c17be78f")
+		(property "Reference" "C8"
+			(at 529.59 250.19 0)
+			(effects
+				(font (size 1.27 1.27))
+				(justify left)
+			)
+		)
+		(property "Value" "100nF 16V X7R"
+			(at 529.59 252.73 0)
+			(effects
+				(font (size 1 1))
+				(justify left)
+			)
+		)
+		(property "Footprint" "Capacitor_SMD:C_1206_3216Metric_Pad1.33x1.80mm_HandSolder"
+			(at 525.78 251.46 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 525.78 251.46 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Description" ""
+			(at 525.78 251.46 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(pin "1" (uuid "df876e15-a277-57a2-86c8-2b66df40ce73"))
+		(pin "2" (uuid "6245483a-4a92-5c24-8d61-fe32c5f76fca"))
+		(instances
+			(project "left"
+				(path "/46c48ee1-b06d-55c9-9d17-fd7c08e5a1ff" (reference "C8") (unit 1))
+			)
+		)
+	)
+	(symbol
+		(lib_id "keyboard:VCC")
+		(at 525.78 247.65 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "666443dc-512c-5bac-9122-063aa255d028")
+		(property "Reference" "#PWR74"
+			(at 525.78 242.57 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Value" "VLED"
+			(at 525.78 243.84 0)
+			(effects
+				(font (size 1 1))
+			)
+		)
+		(property "Footprint" ""
+			(at 525.78 247.65 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 525.78 247.65 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Description" ""
+			(at 525.78 247.65 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(pin "1" (uuid "af5890f2-53e2-5637-927c-b23fbb0a5c54"))
+		(instances
+			(project "left"
+				(path "/46c48ee1-b06d-55c9-9d17-fd7c08e5a1ff" (reference "#PWR74") (unit 1))
+			)
+		)
+	)
+	(symbol
+		(lib_id "keyboard:GND")
+		(at 525.78 255.27 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "078879d5-be1f-580a-9cb6-4bbc14ba2cbc")
+		(property "Reference" "#PWR75"
+			(at 525.78 250.19 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Value" "GND"
+			(at 525.78 259.08 0)
+			(effects
+				(font (size 1 1))
+			)
+		)
+		(property "Footprint" ""
+			(at 525.78 255.27 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 525.78 255.27 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Description" ""
+			(at 525.78 255.27 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(pin "1" (uuid "7999643e-2b76-569c-b536-f375368c7385"))
+		(instances
+			(project "left"
+				(path "/46c48ee1-b06d-55c9-9d17-fd7c08e5a1ff" (reference "#PWR75") (unit 1))
+			)
+		)
+	)
+	(symbol
+		(lib_id "keyboard:C")
+		(at 546.1 251.46 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "4a9f25aa-ae48-574d-bfb2-de323f2f754a")
+		(property "Reference" "C9"
+			(at 549.91 250.19 0)
+			(effects
+				(font (size 1.27 1.27))
+				(justify left)
+			)
+		)
+		(property "Value" "100nF 16V X7R"
+			(at 549.91 252.73 0)
+			(effects
+				(font (size 1 1))
+				(justify left)
+			)
+		)
+		(property "Footprint" "Capacitor_SMD:C_1206_3216Metric_Pad1.33x1.80mm_HandSolder"
+			(at 546.1 251.46 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 546.1 251.46 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Description" ""
+			(at 546.1 251.46 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(pin "1" (uuid "22f9ac8e-48b7-570c-82bf-2e53f96fcb5f"))
+		(pin "2" (uuid "d9f815ee-8de3-5020-b8f0-3e02c19cb4bd"))
+		(instances
+			(project "left"
+				(path "/46c48ee1-b06d-55c9-9d17-fd7c08e5a1ff" (reference "C9") (unit 1))
+			)
+		)
+	)
+	(symbol
+		(lib_id "keyboard:VCC")
+		(at 546.1 247.65 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "834a2540-4f40-5000-a8d9-e18d3b557140")
+		(property "Reference" "#PWR76"
+			(at 546.1 242.57 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Value" "VLED"
+			(at 546.1 243.84 0)
+			(effects
+				(font (size 1 1))
+			)
+		)
+		(property "Footprint" ""
+			(at 546.1 247.65 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 546.1 247.65 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Description" ""
+			(at 546.1 247.65 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(pin "1" (uuid "fd08c308-9d30-58ce-ae81-b8908ff05fa6"))
+		(instances
+			(project "left"
+				(path "/46c48ee1-b06d-55c9-9d17-fd7c08e5a1ff" (reference "#PWR76") (unit 1))
+			)
+		)
+	)
+	(symbol
+		(lib_id "keyboard:GND")
+		(at 546.1 255.27 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "838009c0-0fad-5b80-b965-0adcb6e2fe01")
+		(property "Reference" "#PWR77"
+			(at 546.1 250.19 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Value" "GND"
+			(at 546.1 259.08 0)
+			(effects
+				(font (size 1 1))
+			)
+		)
+		(property "Footprint" ""
+			(at 546.1 255.27 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 546.1 255.27 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Description" ""
+			(at 546.1 255.27 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(pin "1" (uuid "5b0a04c3-0dfb-50fb-ab0d-7966f7ce0443"))
+		(instances
+			(project "left"
+				(path "/46c48ee1-b06d-55c9-9d17-fd7c08e5a1ff" (reference "#PWR77") (unit 1))
 			)
 		)
 	)

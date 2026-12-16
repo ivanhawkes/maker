@@ -277,18 +277,19 @@ class Sheet:
         self.items.append(["text", Q(body), ["exclude_from_sim", "no"], ["at", x, y, 0], text_effects(size, justify="left"),
                            ["uuid", Q(self.uid("text", body))]])
 
-    def render(self, title: str) -> str:
+    def render(self, title: str, revision: str) -> str:
         for at in sorted(p for p, n in self.ends.items() if n >= 3):
             self.items.append(["junction", ["at", *at], ["diameter", 0], ["color", 0, 0, 0, 0], ["uuid", Q(self.uid("junction", at))]])
         libs = [["symbol", Q(f"{LIB}:{name}"), *self.symbols[name]["node"][2:]] for name in sorted(self.used)]
         doc = ["kicad_sch", ["version", "20260306"], ["generator", Q("sch_generate")], ["generator_version", Q("10.0")],
                ["uuid", Q(self.uuid)], ["paper", Q("A2")],
-               ["title_block", ["title", Q(title)], ["comment", 1, Q("Generated from the board by tools/sch_generate.py. Do not edit.")]],
+               ["title_block", ["title", Q(title)], ["rev", Q(revision)], ["comment", 1, Q("Generated from the board by tools/sch_generate.py. Do not edit.")]],
                ["lib_symbols", *libs], *self.items, ["sheet_instances", ["path", Q("/"), ["page", Q("1")]]], ["embedded_fonts", "no"]]
         return dump(doc) + "\n"
 
 
-def components(side: str) -> dict[str, dict]:
+def components(side: str) -> tuple[dict[str, dict], str]:
+    """The board's parts, by reference, and its revision."""
     import pcbnew
     board = pcbnew.LoadBoard(str(ROOT / "pcb" / side / f"{side}.kicad_pcb"))
     out = {}
@@ -302,12 +303,12 @@ def components(side: str) -> dict[str, dict]:
         out[fp.GetReference()] = {
             "value": fp.GetValue(), "footprint": fp.GetFPIDAsString(), "nets": nets,
             "bom": not fp.GetAttributes() & pcbnew.FP_EXCLUDE_FROM_BOM, "pos": not fp.GetAttributes() & pcbnew.FP_EXCLUDE_FROM_POS_FILES}
-    return out
+    return out, board.GetTitleBlock().GetRevision()
 
 
 def draw(side: str) -> str:
     pins = yaml.safe_load((ROOT / "pcb" / "pins.yaml").read_text())
-    comps = components(side)
+    comps, revision = components(side)
     sheet = Sheet(side, load_symbols())
     done: set[str] = set()
 
@@ -427,11 +428,20 @@ def draw(side: str) -> str:
     sheet.wire(at(134.62, 200.66), at(134.62, 213.36))
     sheet.power("GND", *at(134.62, 213.36))
 
+    # The bypass capacitors along the LEDs' supply: every capacitor from VLED to ground not drawn above.
+    bypass = sorted((r for r, c in comps.items() if r not in done and c["nets"] == {"1": "VLED", "2": "GND"}), key=lambda r: int(r[1:]))
+    sheet.text("VLED bypass: one where each column's branch leaves the trunk, and one by the thumbs.", x0, 231.14, 2.5)
+    for i, ref in enumerate(bypass):
+        x, y = at(17.78 + 20.32 * i, 251.46)
+        put("C", ref, x, y, **side_text, angles=wired)
+        sheet.power("VLED", x, round(y - 3.81, 4))
+        sheet.power("GND", x, round(y + 3.81, 4))
+
     missing = set(comps) - done
     assert not missing, f"{side}: footprints with no symbol: {sorted(missing)}"
     bare = sorted(ref for ref in comps if not ref[-1].isdigit())
     assert not bare, f"{side}: KiCad calls a part unannotated unless its reference ends in a number: {bare}"
-    return sheet.render(f"Split keyboard, {side} half")
+    return sheet.render(f"Split keyboard, {side} half", revision)
 
 
 def sync_board(side: str) -> tuple[int, int]:

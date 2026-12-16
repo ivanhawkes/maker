@@ -161,6 +161,7 @@ FAB_MIN = {
 # and 1.04 A with no cap, and 0.5 mm halves the drop to the far column (docs/pcb.md). The branch
 # up each column, four LEDs, is drawn at signal width: 0.5 mm does not fit past the LED pads.
 POWER_NETS = ("GND", "VBAT", "BAT_IN", "VLED")
+REVISION = "0.1"   # owner, 2026-12-16: on the front silkscreen and in the title block
 
 
 def apply_rules(board: pcbnew.BOARD) -> None:
@@ -1073,6 +1074,41 @@ def build(side: str) -> Board:
     track([spur[across[0]][0], *pts[1:-1], spur[across[-1]][0]], vled, F)   # from the first thumb's via to the last one's
     for k in across[1:-1]:
         track([spur[k][0], (k, spur[k][1], thumb_y)], vled, F)
+
+    # Bypass capacitors (owner, 2026-12-16): on two layers the LEDs' supply is a track, not a
+    # plane, so 100 nF from VLED to ground sits where each column's branch leaves the trunk, and
+    # one by the thumbs. Placed after pad_vias(), whose ground via would land on a row's track
+    # here. The band above an R4 key is free on B.Cu west of the LED chain's link at x = -4.1,
+    # and so is the strip below a thumb's LED between the chain's two links.
+    def bypass(ref, kid, cx, cy, toward):
+        """A capacitor at key-local (cx, cy) along the key's x, with pad 1, VLED, on the side of x = toward.
+
+        Returns it and where its two pads are, key-local.
+        """
+        (kx, ky, kr), (ox, oy) = frames[kid], rot(cx, cy, frames[kid][2])
+        fp = B.place(load(STOCK / "Capacitor_SMD.pretty", "C_1206_3216Metric_Pad1.33x1.80mm_HandSolder"), ref,
+                     kx + ox, ky + oy, kr, True, "100nF 16V X7R")
+        at = {n: local(kid, pad_of(fp, n).GetPosition()) for n in "12"}
+        if abs(at["1"][0] - toward) > abs(at["2"][0] - toward):
+            fp.SetOrientationDegrees(fp.GetOrientationDegrees() + 180.0)
+            at = {n: local(kid, pad_of(fp, n).GetPosition()) for n in "12"}
+        B.connect(fp, "1", "VLED")
+        B.connect(fp, "2", "GND")
+        pad_of(fp, "2").SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_NONE)   # a via joins it to the pour, as in pad_vias()
+        return fp, at["1"], at["2"]
+
+    def ground(fp, p):  # the capacitor's ground pad to a via of its own
+        track([pad_of(fp, "2").GetPosition(), p], B.net("GND"), BK, RULES["power_track"])
+        via_at(p, B.net("GND"), "power_via")
+
+    for n, col in enumerate(travel):
+        kid = col + "R4"
+        fp, (vx, _), (gx, _) = bypass(f"C{3 + n}", kid, -6.8, 10.7, branch_x)
+        track([pad_of(fp, "1").GetPosition(), (kid, vx, trunk_y), (kid, branch_x, trunk_y)], vled, BK, RULES["power_track"])
+        ground(fp, (kid, gx, 12.3))   # beyond the pad, clear of the row tracks that pass on F.Cu at x = -9.3
+    near_thumb = min(tkeys, key=lambda k: math.dist(frames[k][:2], (LOAD_SWITCH_AT[0] * sx, LOAD_SWITCH_AT[1])))
+    thumb_cap, _, (gx, gy) = bypass(f"C{3 + len(travel)}", near_thumb, 0.0, -10.3, spur[near_thumb][1])
+    ground(thumb_cap, (near_thumb, gx + math.copysign(1.3, gx), gy))   # the router brings VLED to its other pad
     lay()
 
     # The irregular remainder, the power nets and the thumb column's run to the controller, goes
@@ -1090,12 +1126,11 @@ def build(side: str) -> Board:
     maze = Maze(B.b, (ORIGIN[0] + xa, ORIGIN[1] - 40.0, ORIGIN[0] + xb, ORIGIN[1] + 52.0),
                 [(ORIGIN[0] + a, ORIGIN[1] - b) for a, b in outline], RULES["clearance"], RULES["copper_edge"])
     # Longest first: the router has no rip-up, so a later net must find its way round earlier ones.
-    near_thumb = min(tkeys, key=lambda k: math.dist(frames[k][:2], (LOAD_SWITCH_AT[0] * sx, LOAD_SWITCH_AT[1])))
     jobs = (
         # To the thumb nearest the controller, on F.Cu: on B.Cu it would wall in the load switch.
         ("COL_T", [term(upads[str(pins["columns"]["T"])]), (*xy(thumb_pin2[tkeys[-1]].GetPosition()), (0,))]),
         # From the load switch to the trunk's end at C5 and to the thumbs' run.
-        ("VLED", terms(lsw["Q1"], "3") + terms(lsw["C1"], "1") + [trunk_to, (*xy(spur[near_thumb][0]), (0, 1))]),
+        ("VLED", terms(lsw["Q1"], "3") + terms(lsw["C1"], "1") + [trunk_to, (*xy(spur[near_thumb][0]), (0, 1))] + terms(thumb_cap, "1")),
         # Ground is a pour, but on two layers the long tracks around the controller fence off the
         # copper that the battery, the load switch, the reset switch and the controller's outer
         # ground pin sit in. This joins them to each other and to the LEDs' ground at two places.
@@ -1116,6 +1151,18 @@ def build(side: str) -> Board:
                    (RULES["power_via_diameter" if power else "via_diameter"], RULES["power_via_drill" if power else "via_drill"]))
     if maze.square:
         print(f"{side}: the grid router left {len(maze.square)} corners square or sharper: {maze.square}")
+
+    # The owner's initials and the revision, on the front, in the open area below the middle
+    # columns: a 16 x 7 mm block there is 1.1 mm clear of every part, hole and via (docs/pcb.md, "Marks").
+    for line, dy in (("ILH", 1.3), (f"rev. {REVISION}", -1.3)):
+        mark = pcbnew.PCB_TEXT(B.b)
+        mark.SetText(line)
+        mark.SetPosition(to_board(-8.4 * sx, -22.4 + dy))
+        mark.SetLayer(pcbnew.F_SilkS)
+        mark.SetTextSize(pcbnew.VECTOR2I(mm(1.5), mm(1.5)))
+        mark.SetTextThickness(mm(0.25))
+        B.b.Add(mark)
+    B.b.GetTitleBlock().SetRevision(REVISION)
 
     note = pcbnew.PCB_TEXT(B.b)
     note.SetText(f"{side.upper()} v5 - NOT FOR FAB")
