@@ -87,8 +87,10 @@ back to the CPU. Measured here: the 20 stills at 4k took 10 minutes on the 5060 
 loaded between stills (`use_persistent_data`) was tried and made no difference: about 22
 seconds a still either way. What the rest of that time goes on has not been measured. On the CPU (a Ryzen 9 3900X) the 1080p set took 24
 minutes and one 4k still 4 minutes, about eight times slower. The stills in the repository
-are from 2026-11-24, on both cards: the 1080p set took 3 minutes and the 4k set 9 minutes
-35 seconds, each with the scenes built first. The 2k set has not been rendered.
+are from 2026-12-16, on both cards, after the cases were regenerated for the rev. 0.1 boards
+([pcb.md](pcb.md#rev-01-bypass-capacitors-and-marks-2026-12-16)): the export took 18 seconds, the
+1080p set 2 minutes 26 seconds and the 4k set 8 minutes 25 seconds, each with the scenes built
+first; all three exited 0. The 2k set has not been rendered.
 
 ## Credit And Licence
 
