@@ -14,7 +14,7 @@ Stage: v3. The boards are fully routed here, by rule: per-key templates for the 
 and tools/pcb_maze.py for the few irregular links. No autorouter; the result is the same on every
 run. Run kicad-cli DRC afterwards.
 
-LED supply (option B, owner 2026-11-23): VLED is RAW (the battery, 3.0-4.2 V) through a
+LED supply (option B, owner 2026-11-23): VLED is VBAT (the battery, 3.0-4.2 V) through a
 high-side P-MOSFET, Q1, driven by a small N-MOSFET, Q2, from the LED_EN pin (pins.yaml).
 R2 holds LED_EN low, so the LEDs are off unless the firmware turns them on. Each LED draws
 about 1 mA even when dark (datasheet), hence the hardware switch. R3 and C2 slow Q1's turn-on
@@ -148,7 +148,7 @@ FAB_MIN = {
 }
 # VLED is not here: at 0.5 mm Freerouting cannot pass between the LED pads. The LEDs are
 # capped in firmware, so the current per track stays well under what 0.25 mm carries.
-POWER_NETS = ("GND", "RAW", "BAT_IN")
+POWER_NETS = ("GND", "VBAT", "BAT_IN")
 
 
 def apply_rules(board: pcbnew.BOARD) -> None:
@@ -489,7 +489,7 @@ def build(side: str) -> Board:
     pad_net[pins["power"]["rst"]] = "RST"
     # The module's 3.3 V output (pins.yaml power.vcc) is not used: its pad has no net, like the
     # spare GPIO pads, and the schematic marks them all as unconnected.
-    pad_net[pins["power"]["raw"]] = "RAW"
+    pad_net[pins["power"]["raw"]] = "VBAT"
     pad_net[pins["led_power_enable"]] = "LED_EN"
 
     # Switches, diodes and LEDs.
@@ -827,14 +827,14 @@ def build(side: str) -> Board:
     tilt, switch_edge = edge_pose(POWER_SWITCH_AT, POWER_SWITCH_TO_EDGE, [(a * sx, b) for a, b in pts])
     switch_edge = [(round(a * sx, 4), round(b, 4)) for a, b in switch_edge]
     # The footprint's actuator is at local +y: a quarter turn points it off the board.
-    s = B.place(load(STOCK / "Button_Switch_SMD.pretty", "SW_SPDT_PCM12"), "SW_PWR",
+    s = B.place(load(STOCK / "Button_Switch_SMD.pretty", "SW_SPDT_PCM12"), "SW_PWR1",
                 POWER_SWITCH_AT[0] * sx, POWER_SWITCH_AT[1], (90.0 + tilt) * sx, False, "Power")
     B.connect(s, "2", "BAT_IN")
     # On joins pad 2 to the pad the slider is pushed towards. The right half's switch is turned
     # the other way, so it uses pad 3: on is towards the user on both halves.
     on_pad = "1" if side == "left" else "3"
-    B.connect(s, on_pad, "RAW")  # RAW is BATTERY+ on the nice!nano v2
-    rst = B.place(load(STOCK / "Button_Switch_SMD.pretty", "SW_SPST_TL3342"), "SW_RST",
+    B.connect(s, on_pad, "VBAT")  # the nice!nano v2's RAW pin, which is BATTERY+
+    rst = B.place(load(STOCK / "Button_Switch_SMD.pretty", "SW_SPST_TL3342"), "SW_RST1",
                   RESET_AT[0] * sx, RESET_AT[1], -90.0 * sx, False, "Reset")
     B.connect(rst, "1", "RST")
     B.connect(rst, "2", "GND")
@@ -844,10 +844,10 @@ def build(side: str) -> Board:
     sot = STOCK / "Package_TO_SOT_SMD.pretty"
     parts = (
         # ref, library, footprint, (dx, dy), value, {pad: net}
-        ("Q1", sot, "SOT-23_Handsoldering", (0.0, 0.0), "DMG2305UX-7 (P-MOSFET)", {"1": "LED_GATE", "2": "RAW", "3": "VLED"}),
+        ("Q1", sot, "SOT-23_Handsoldering", (0.0, 0.0), "DMG2305UX-7 (P-MOSFET)", {"1": "LED_GATE", "2": "VBAT", "3": "VLED"}),
         ("Q2", sot, "SOT-23_Handsoldering", (0.0, -6.0), "BSS138 (N-MOSFET)", {"1": "LED_EN", "2": "GND", "3": "LED_GATE_DRV"}),
         ("R1", STOCK / "Resistor_SMD.pretty", "R_1206_3216Metric_Pad1.30x1.75mm_HandSolder", (6.0, 0.0),
-         "100k (Q1 gate pull-up)", {"1": "RAW", "2": "LED_GATE"}),
+         "100k (Q1 gate pull-up)", {"1": "VBAT", "2": "LED_GATE"}),
         ("R2", STOCK / "Resistor_SMD.pretty", "R_1206_3216Metric_Pad1.30x1.75mm_HandSolder", (6.0, -6.0),
          "100k (LED_EN pull-down)", {"1": "LED_EN", "2": "GND"}),
         ("C1", STOCK / "Capacitor_SMD.pretty", "C_1206_3216Metric_Pad1.33x1.80mm_HandSolder", (-6.0, 0.0),
@@ -859,7 +859,7 @@ def build(side: str) -> Board:
         ("R3", STOCK / "Resistor_SMD.pretty", "R_1206_3216Metric_Pad1.30x1.75mm_HandSolder", (0.0, -3.0),
          "10k (Q1 soft start; 0R without)", {}),
         ("C2", STOCK / "Capacitor_SMD.pretty", "C_1206_3216Metric_Pad1.33x1.80mm_HandSolder", (6.0, 3.0),
-         "1uF 16V X7R (Q1 soft start; optional)", {"1": "RAW", "2": "LED_GATE"}),
+         "1uF 16V X7R (Q1 soft start; optional)", {"1": "VBAT", "2": "LED_GATE"}),
     )
     lsw = {}
     for ref, lib, name, (dx, dy), value, nets in parts:
@@ -961,7 +961,7 @@ def build(side: str) -> Board:
         ("RST", [term(upads[str(pins["power"]["rst"])])] + terms(rst, "1")),
         ("LED_EN", [term(upads[str(pins["led_power_enable"])])] + terms(lsw["Q2"], "1") + terms(lsw["R2"], "1")),
         ("BAT_IN", terms(j, "1") + terms(s, "2")),
-        ("RAW", [term(upads[str(pins["power"]["raw"])])] + terms(s, on_pad) + terms(lsw["Q1"], "2") + terms(lsw["R1"], "1")
+        ("VBAT", [term(upads[str(pins["power"]["raw"])])] + terms(s, on_pad) + terms(lsw["Q1"], "2") + terms(lsw["R1"], "1")
          + terms(lsw["C2"], "1")),
         ("LED_GATE", terms(lsw["Q1"], "1") + terms(lsw["R3"], r3_gate.GetNumber()) + terms(lsw["R1"], "2") + terms(lsw["C2"], "2")),
         ("LED_GATE_DRV", terms(lsw["Q2"], "3") + terms(lsw["R3"], r3_drv.GetNumber())),

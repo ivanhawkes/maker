@@ -1,6 +1,6 @@
 {
  "board": "pcb/right/right.kicad_pcb",
- "sha256": "3963b5d2d2c129812ba509dc20efd573d4bad44b6d18a704db3c483a7d3ed996",
+ "sha256": "b3a9706e8d068731ed99ee95921a858e3d979be2ed85b2a195ebc4df4c50f44c",
  "thickness": 1.6,
  "outline": [
   [
@@ -1541,7 +1541,7 @@
    ]
   },
   {
-   "ref": "SW_PWR",
+   "ref": "SW_PWR1",
    "back": false,
    "at": [
     -66.0,
@@ -1556,7 +1556,7 @@
    ]
   },
   {
-   "ref": "SW_RST",
+   "ref": "SW_RST1",
    "back": false,
    "at": [
     -64.0,

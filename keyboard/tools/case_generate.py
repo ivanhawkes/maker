@@ -331,7 +331,7 @@ def check_mirror(left, right):
     def key(board, flip):
         pts = sorted((round(-x if flip else x, 2), round(y, 2)) for x, y in board["outline"])
         tops = {p["ref"]: (round(-p["at"][0] if flip else p["at"][0], 2), round(p["at"][1], 2))
-                for p in board["parts"] if p["ref"] in ("U1", "J1", "SW_PWR", "SW_RST") + PLATE_HOLES + LID_HOLES}
+                for p in board["parts"] if p["ref"] in ("U1", "J1", "SW_PWR1", "SW_RST1") + PLATE_HOLES + LID_HOLES}
         return pts, tops
     assert key(left, True) == key(right, False), "the right board is not the left one mirrored"
 
@@ -352,12 +352,12 @@ def envelopes(keys, board, inner):
         if p["back"]:
             env[ref] = prism(face, -PCB_T - 2.0, -PCB_T)   # sockets 1.8; the rest is lower
         else:
-            env[ref] = prism(face, 0, {"J1": 5.2, "SW_RST": 2.2, "SW_PWR": 1.8}[ref])
+            env[ref] = prism(face, 0, {"J1": 5.2, "SW_RST1": 2.2, "SW_PWR1": 1.8}[ref])
             if ref == "J1":
                 env["J1 tails"] = prism(face, -PCB_T - 2.0, -PCB_T)
-            if ref == "SW_PWR":  # the slider overhangs the edge by 1.85 and travels along it
+            if ref == "SW_PWR1":  # the slider overhangs the edge by 1.85 and travels along it
                 s = inner.of(at)[0]
-                env["SW_PWR slider"] = prism(inner.box(s - 2.6, s + 2.6, -0.5, 1.9), 0.2, 1.5)
+                env["SW_PWR1 slider"] = prism(inner.box(s - 2.6, s + 2.6, -0.5, 1.9), 0.2, 1.5)
     for k in keys:
         c = (k["x"], k["y"])
         env["MX " + k["id"]] = prism(poly(rect(c, 6.95, 6.95, k["rot"])), 0, PLATE_TOP).fuse(
@@ -382,7 +382,7 @@ def build(keys, board, other):
     by_id = {k["id"]: k for k in keys}
     pcb = poly(out)
     inside = (pcb.CenterOfMass.x, pcb.CenterOfMass.y)
-    u1, pwr, rst = (parts[r]["at"] for r in ("U1", "SW_PWR", "SW_RST"))
+    u1, pwr, rst = (parts[r]["at"] for r in ("U1", "SW_PWR1", "SW_RST1"))
 
     # The inner edge carries the power switch; the outer edge is the straight left side.
     n = len(out)

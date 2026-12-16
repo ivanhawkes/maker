@@ -53,9 +53,18 @@ def review(side: str) -> list[str]:
     fps = {fp.GetReference(): fp for fp in board.GetFootprints()}
     bad: list[str] = []
 
-    def net_name(pad):
+    # A net with no label in the schematic is named by KiCad after one of its pins. Here such nets go
+    # by what they do, found from one pin each; the checks below test the rest of their pins.
+    local = {"Q1.1": "LED_GATE", "Q2.3": "LED_GATE_DRV", "R4.1": "LED_DIN", "R4.2": "LED_DIN"}
+    local |= {f"SW{r[3:]}.1": f"K_{r[3:]}" for r in fps if r.startswith("LED")}
+    local |= {f"{r}.2": f"LED_DOUT{r[3:]}" for r in fps if r.startswith("LED")}
+    alias = {p.GetNetname(): local[f"{ref}.{p.GetNumber()}"] for ref, fp in fps.items() for p in fp.Pads()
+             if p.GetNetname().startswith("Net-(") and f"{ref}.{p.GetNumber()}" in local}
+
+    def net_name(item):
         # KiCad's placeholder for a pin the schematic marks unconnected counts as no net.
-        return "" if pad.GetNetname().startswith("unconnected-") else pad.GetNetname()
+        name = item.GetNetname()
+        return "" if name.startswith("unconnected-") else alias.get(name, name)
 
     def nets_of(ref, number):
         return {net_name(p) for p in fps[ref].Pads() if p.GetNumber() == number}
@@ -77,7 +86,7 @@ def review(side: str) -> list[str]:
     want = {pad: f"ROW_{r}" for r, pad in pins["rows"].items()}
     want |= {pad: f"COL_{c}" for c, pad in pins["columns"].items()}
     want |= {pins["led_data"]: "LED_DATA", pins["led_power_enable"]: "LED_EN", pins["power"]["rst"]: "RST",
-             pins["power"]["raw"]: "RAW"}  # the 3.3 V output pad is unused: no net
+             pins["power"]["raw"]: "VBAT"}  # the 3.3 V output pad is unused: no net
     want |= {pad: "GND" for pad in pins["power"]["gnd"]}
     for pad in pins["controller"]["pads"]:
         got = net_of("U1", str(pad))
@@ -124,14 +133,14 @@ def review(side: str) -> list[str]:
     # --- netlist: power and the load switch
     on_pad = "1" if side == "left" else "3"
     expect = {
-        "BAT_IN": {"J1.1", "SW_PWR.2"},
-        "RAW": {f"SW_PWR.{on_pad}", f"U1.{pins['power']['raw']}", "Q1.2", "R1.1", "C2.1"},
+        "BAT_IN": {"J1.1", "SW_PWR1.2"},
+        "VBAT": {f"SW_PWR1.{on_pad}", f"U1.{pins['power']['raw']}", "Q1.2", "R1.1", "C2.1"},
         "LED_GATE": {"Q1.1", "R1.2", "C2.2"},     # and one end of R3, checked below
         "LED_GATE_DRV": {"Q2.3"},                 # and the other
         "LED_EN": {f"U1.{pins['led_power_enable']}", "Q2.1", "R2.1"},
-        "RST": {f"U1.{pins['power']['rst']}", "SW_RST.1"},
+        "RST": {f"U1.{pins['power']['rst']}", "SW_RST1.1"},
         "VLED": {"Q1.3", "C1.1"} | {f"{l}.1" for l in chain},
-        "GND": {"J1.2", "Q2.2", "R2.2", "C1.2", "SW_RST.2"} | {f"U1.{p}" for p in pins["power"]["gnd"]} | {f"{l}.3" for l in chain},
+        "GND": {"J1.2", "Q2.2", "R2.2", "C1.2", "SW_RST1.2"} | {f"U1.{p}" for p in pins["power"]["gnd"]} | {f"{l}.3" for l in chain},
     }
     if {net_of("R3", "1"), net_of("R3", "2")} != {"LED_GATE", "LED_GATE_DRV"}:
         bad.append(f"R3: nets {net_of('R3', '1')}, {net_of('R3', '2')}")
@@ -145,9 +154,9 @@ def review(side: str) -> list[str]:
     vias = defaultdict(list)     # net -> (pos, diameter, drill)
     for t in board.GetTracks():
         if t.GetClass() == "PCB_VIA":
-            vias[t.GetNetname()].append(((MM(t.GetPosition().x), MM(t.GetPosition().y)), MM(t.GetWidth(pcbnew.F_Cu)), MM(t.GetDrillValue())))
+            vias[net_name(t)].append(((MM(t.GetPosition().x), MM(t.GetPosition().y)), MM(t.GetWidth(pcbnew.F_Cu)), MM(t.GetDrillValue())))
         else:
-            tracks[t.GetNetname()].append((t.GetLayer(), (MM(t.GetStart().x), MM(t.GetStart().y)), (MM(t.GetEnd().x), MM(t.GetEnd().y)), MM(t.GetWidth())))
+            tracks[net_name(t)].append((t.GetLayer(), (MM(t.GetStart().x), MM(t.GetStart().y)), (MM(t.GetEnd().x), MM(t.GetEnd().y)), MM(t.GetWidth())))
 
     def copper(net):
         length = sum(math.hypot(a[0] - b[0], a[1] - b[1]) for _, a, b, _ in tracks[net])
@@ -155,7 +164,7 @@ def review(side: str) -> list[str]:
         return length, ohms, sorted({w for *_, w in tracks[net]}), sorted({(d, h) for _, d, h in vias[net]})
 
     print("copper (all of a net's tracks in series: an upper bound on any one path):")
-    for net in ("BAT_IN", "RAW", "LED_GATE", "LED_GATE_DRV", "LED_EN", "LED_DATA", "LED_DIN", "RST"):
+    for net in ("BAT_IN", "VBAT", "LED_GATE", "LED_GATE_DRV", "LED_EN", "LED_DATA", "LED_DIN", "RST"):
         length, ohms, widths, vs = copper(net)
         print(f"  {net:12s} {length:6.1f} mm, widths {widths} mm, {ohms * 1e3:5.1f} mohm, {len(vias[net])} vias {vs}")
     links = [(copper(n)[0], n, len(vias[n])) for n in members if n.startswith("LED_D") and n not in ("LED_DATA", "LED_DIN", "LED_DOUT_END")]
@@ -174,10 +183,9 @@ def review(side: str) -> list[str]:
         print(f"  {net} pad stubs (length, width mm): {stubs}; vias {sorted({(d, h) for _, d, h in vias[net]})}")
 
     # --- planes: islands, necks, thermal spokes
-    for zone in board.Zones():
-        if zone.GetIsRuleArea():
-            continue
-        net, layer = zone.GetNetname(), zone.GetLayer()
+    planes = [(z, layer) for z in board.Zones() if not z.GetIsRuleArea() for layer in z.GetLayerSet().Seq()]
+    for zone, layer in planes:
+        net = zone.GetNetname()
         fill = pcbnew.SHAPE_POLY_SET(zone.GetFilledPolysList(layer))
         fill.Simplify()
         targets = [v for v in vias[net]]
@@ -256,12 +264,11 @@ def review(side: str) -> list[str]:
     for dx, dy in ((-MODULE_HALF_W, MODULE_END - ANTENNA_LEN), (MODULE_HALF_W, MODULE_END - ANTENNA_LEN), (MODULE_HALF_W, MODULE_END), (-MODULE_HALF_W, MODULE_END)):
         box.Append(c.x + pcbnew.FromMM(dx), c.y + pcbnew.FromMM(dy))
     usb_up = min(p.GetPosition().y for p in u.Pads() if p.GetNumber() in ("1", "13")) < c.y
-    for zone in board.Zones():
-        if not zone.GetIsRuleArea():
-            under = pcbnew.SHAPE_POLY_SET(zone.GetFilledPolysList(zone.GetLayer()))
-            under.BooleanIntersection(box)
-            print(f"antenna end ({2 * MODULE_HALF_W} x {ANTENNA_LEN} mm, USB end {'away' if usb_up else 'WRONG SIDE'}): "
-                  f"{under.Area() / 1e12:.1f} mm2 of the {zone.GetNetname()} plane under it")
+    for zone, layer in planes:
+        under = pcbnew.SHAPE_POLY_SET(zone.GetFilledPolysList(layer))
+        under.BooleanIntersection(box)
+        print(f"antenna end ({2 * MODULE_HALF_W} x {ANTENNA_LEN} mm, USB end {'away' if usb_up else 'WRONG SIDE'}): "
+              f"{under.Area() / 1e12:.1f} mm2 of the {zone.GetNetname()} plane on {board.GetLayerName(layer)} under it")
     n_tr = sum(1 for segs in tracks.values() for _, a, b, _ in segs
                if any(abs(q[0] - MM(c.x)) < MODULE_HALF_W and MODULE_END - ANTENNA_LEN < q[1] - MM(c.y) < MODULE_END for q in (a, b)))
     print(f"  track ends inside that area: {n_tr}; U1 is on {board.GetLayerName(u.GetLayer())}")

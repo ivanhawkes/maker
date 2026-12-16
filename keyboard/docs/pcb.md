@@ -18,8 +18,11 @@ and checked. Decisions are marked **Decided**; everything else is a proposal unt
 - **Decided (2026-11-23):** the three board changes the case design asked for: a notch under
   the USB plug, four M3 mounting holes, and more overhang for the power switch's slider
   ([v4](#v4-notches-and-mounting-holes-2026-11-23)).
-- **Decided (2026-11-23):** four layers: signals outside, a GND plane (In1.Cu) and a VLED
-  plane (In2.Cu) inside. Two layers left 48 and 58 connections unrouted.
+- **Changed (owner, 2026-12-16): two layers only**, with routing rules, in the
+  [decision record](decisions.md#decision-record). The left board file is two layers, being
+  routed by hand; the right board, the script and the text below are still the four-layer design.
+- **Decided (2026-11-23), now superseded:** four layers: signals outside, a GND plane (In1.Cu)
+  and a VLED plane (In2.Cu) inside. Two layers left 48 and 58 connections unrouted.
 - **Decided (2026-11-23):** on the right half the nice!nano mounts upside down (components
   towards the PCB), so its pins mirror and both halves route alike. To check at assembly: the
   parts on its underside clear the board on low-profile sockets.
@@ -126,11 +129,11 @@ LiPo (protected cell) ── JST-PH ── slide switch ── nice!nano RAW (= 
   3.2 × 2.8 mm ±0.1 mm (Opsco datasheet Rev. 02, p. 4). The leads, 5.88 mm tip to tip, still
   overlap the pads by about 0.8 mm. A no-track area covers each cut-out plus 0.3 mm, because
   Freerouting does not treat a footprint's cut-out as board edge.
-- **Supply: option B (Decided, owner 2026-11-23).** The battery (RAW, 3.0–4.2 V) through a
+- **Supply: option B (Decided, owner 2026-11-23).** The battery (VBAT, 3.0–4.2 V) through a
   high-side switch, off unless the firmware turns it on:
 
   ```text
-  RAW ──┬──────┬────── Q1 source      Q1 DMG2305UX (P-MOSFET, SOT-23)
+  VBAT ─┬──────┬────── Q1 source      Q1 DMG2305UX (P-MOSFET, SOT-23)
         R1     C2      Q1 drain ──┬── VLED ── LED VDD pins
         100k   1 µF               C1 10 µF ── GND
   LED_GATE ────┴────── Q1 gate
@@ -225,8 +228,8 @@ prices: the diodes, transistors, resistors, capacitors, connectors and the two s
 | Resistor 470 Ω 1 % 1206 (R4) | 10 | 10 | Yageo RC1206FR-07470RL (unverified) | unverified | unverified | LED data |
 | Capacitor 1 µF 16 V or more, X7R, 1206 (C2) | 10 | 10 | To choose | — | — | Soft start; optional |
 | JST-PH 2-pin side entry (J1) | 4 | 10 | JST S2B-PH-K-S(LF)(SN) | 306-S2BPHKSLFSNPP | 455-1719-ND | |
-| Slide switch SPDT (SW_PWR) | 4 | 10 | C&K PCM12SMTR | 611-PCM12SMTR | Obsolete there | Buy at Mouser. DigiKey's suggested replacement does not fit the footprint |
-| Tactile switch (SW_RST) | 4 | 10, and 1 a dongle | E-Switch TL3342F160QG | 612-TL3342F160 | EG2531CT-ND | One of the four is the dongle's reset ([dongle-case.md](dongle-case.md)), which leaves one spare |
+| Slide switch SPDT (SW_PWR1) | 4 | 10 | C&K PCM12SMTR | 611-PCM12SMTR | Obsolete there | Buy at Mouser. DigiKey's suggested replacement does not fit the footprint |
+| Tactile switch (SW_RST1) | 4 | 10, and 1 a dongle | E-Switch TL3342F160QG | 612-TL3342F160 | EG2531CT-ND | One of the four is the dongle's reset ([dongle-case.md](dongle-case.md)), which leaves one spare |
 | Low-profile socket, 12 pin | 5 | 20 | Mill-Max 315-43-112-41-003000 | 575-3154311241003000 | No longer carried | Two per controller |
 | Low-profile pins | 60 | 240 | Mill-Max 3320-0-00-15-00-00-03-0 | 575-3320000150000030 | ED1134-ND | 24 per controller |
 | Controller | — | 4, and 1 a dongle | Tenstar Robot "ProMicro NRF52840", a nice!nano v2 clone | Not sold | Not sold | **Bought by the owner from AliExpress; the target controller subject to testing (owner, 2026-11-24).** Not a genuine nice!nano v2: check RAW against B+ with a meter before any cell is connected ([controller.md](controller.md)) |
@@ -797,20 +800,42 @@ scope while LED_EN rises, with the LEDs fitted.
 Open either project in KiCad to read it, or export it: `kicad-cli sch export pdf`.
 
 **What it is.** A drawing of the board, made from the board: every footprint becomes a symbol
-and every pad's net a label on the matching pin. One cell per key (diode, switch and LED) on
-the matrix's rows and columns, then the controller and the power parts. Nets join by label;
-there are no wires.
+and every pad's net a wire, a power symbol or a label.
 
-**What it is not.** An independent design. It cannot disagree with the board, so it does not
-check the netlist; `tools/pcb_review.py` does that, against `pins.yaml` and this brief.
+**Wired (owner, 2026-12-16).** The key matrix, the LED chain, the battery path and the LED
+supply are drawn as circuits, with wires and KiCad power symbols. Labels are for the signals that
+go to the controller; the controller and the reset switch still join by label.
+
+- Matrix: columns are vertical wires and rows horizontal ones; they cross without joining. The
+  LEDs follow in data order, seven to a line, with R4 at the start.
+- There is no charger circuit to draw: the charger is on the controller module.
+- The wires are placed by the script, so they can be wrong. It compares the pins each net joins
+  with the board's and stops on a difference, before it changes the board. Tried with a missed
+  pin, a wrong supply symbol, a column shorted to a row, a broken LED link and two LEDs swapped:
+  all were caught.
+
+**Net names (2026-12-16).**
+
+- **VBAT**, the battery after the power switch, was called RAW until now, after the module's pin;
+  older sections here still say RAW. VBAT and VLED are KiCad's VCC symbol with its value changed,
+  which sets the net's name.
+- **Nets that stay inside one circuit** (key to diode, LED to LED, the gates of Q1 and Q2's
+  drain) have no label. KiCad names them after a pin, such as `Net-(D1-A)`, and the script gives
+  the board the same names. K_…, LED_D…, LED_DIN, LED_GATE and LED_GATE_DRV in this document are
+  those nets; `tools/pcb_review.py` still reports them by those names.
+- **BAT_IN**, the battery before the switch, is the exception: it keeps a label because the
+  project's track width rule finds it by name.
+
+**What it is not.** An independent design. It is drawn from the board, so it does not check
+the netlist; `tools/pcb_review.py` does that, against `pins.yaml` and this brief.
 
 **What it adds.**
 
 - **ERC**, KiCad's electrical rules check, on pin types: supplies with no source, outputs tied
-  together, pins left open. Clean on both halves. GND, RAW and VLED carry a power flag, which
+  together, pins left open. Clean on both halves. GND, VBAT and VLED carry a power flag, which
   states that each is fed from outside the drawing (the battery; VLED through Q1).
 - **A drawing a person can check**, with pin numbers and names shown: each diode's cathode on
-  its row, Q1's source on RAW and drain on VLED, each LED's four pins.
+  its row, Q1's source on VBAT and drain on VLED, each LED's four pins.
 - **Schematic parity** in DRC: references, footprints and every pad's net agree, 0 differences.
   It guards against a hand edit to either file.
 - A normal KiCad project: each board directory has a symbol and a footprint library table
@@ -998,17 +1023,16 @@ own small parsers and compared with the board as `pcbnew` reads it:
 
 **Found while making them:**
 
-- KiCad's own parts-list export from the schematic prints `SW_PWR?` and `SW_RST?` and warns
-  of annotation errors: a reference that does not end in a number counts as unannotated. ERC
-  does not report it. The parts list is therefore written from the board, where the
-  references are plain. Renaming the two would change the silkscreen and these documents:
-  left as it is, for the owner to say.
+- KiCad counts a reference that does not end in a number as unannotated, and `kicad-cli`'s ERC
+  does not report it. **Fixed 2026-12-16 (owner):** `SW_PWR` and `SW_RST` are now `SW_PWR1` and
+  `SW_RST1` in the schematics, boards and scripts, and `tools/sch_generate.py` stops on a
+  reference without a number. `pcb/fab/` was made before this and has the old names.
 - The parts list has what is soldered to the board. The controller, its sockets and pins and
   the battery are not in it (the controller is marked as not a part to buy with the board):
   the [provisional parts list](#provisional-parts-list-2026-11-23) is still the buying list.
 - Silkscreen: the labels `R3` and `Q2` lie partly over R3's pads on the bottom, and are now
   clipped there. Legible, but they could be moved in the generator. Not changed.
-- F.Paste has only SW_PWR's and SW_RST's pads (11 openings); the other 242 are on the bottom.
+- F.Paste has only SW_PWR1's and SW_RST1's pads (11 openings); the other 242 are on the bottom.
   A stencil for the bottom alone covers all but those two parts.
 - The Gerbers' project line reads `rev?`: the boards have no revision in their title block.
 - C1's value on the board reads 10 V; the part in the buying list is rated 25 V, which is
