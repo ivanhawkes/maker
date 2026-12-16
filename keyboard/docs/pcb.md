@@ -826,6 +826,17 @@ go to the controller; the controller and the reset switch still join by label.
 - **BAT_IN**, the battery before the switch, is the exception: it keeps a label because the
   project's track width rule finds it by name.
 
+**Updating the board from the schematic (2026-12-16).** Each footprint carries the path of its
+symbol, which KiCad's "Update PCB from Schematic" matches parts by; the script writes it. Before
+this the boards had none, and the command added every part a second time. Tried in KiCad 10.0.8 on
+copies of both halves: no part added or moved, a value changed in the schematic reached the
+board, and a second update had nothing to do.
+
+- `tools/sch_generate.py` draws the schematic again from the board, so it discards edits made to
+  the schematic by hand. `tools/pcb_generate.py` overwrites both.
+- Do not use KiCad's "Update Footprints from Library": the 57 footprints a board that differ from
+  the library on purpose (below) would lose their changes.
+
 **What it is not.** An independent design. It is drawn from the board, so it does not check
 the netlist; `tools/pcb_review.py` does that, against `pins.yaml` and this brief.
 

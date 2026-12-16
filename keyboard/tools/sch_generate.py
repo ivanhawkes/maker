@@ -15,7 +15,7 @@ parity" in DRC).
 
 Layout: the key matrix on its rows and columns, the LED chain in data order, then the controller
 and the power parts. All but the controller and the reset switch are drawn with wires and power
-symbols, so the drawing can be wrong: name_nets() compares every net's pins with the board
+symbols, so the drawing can be wrong: sync_board() compares every net's pins with the board
 and stops on a difference.
 """
 
@@ -319,7 +319,7 @@ def draw(side: str) -> str:
         done.add(ref)
 
     # The wired circuits: no labels on these pins. A net that never leaves its circuit has no label;
-    # KiCad names it after one of its pins, and name_nets() gives the board that name.
+    # KiCad names it after one of its pins, and sync_board() gives the board that name.
     wired = dict.fromkeys("1234")
     side_text = dict(ref_at=(3.81, -1.27), value_at=(3.81, 1.27), justify="left")
 
@@ -434,12 +434,16 @@ def draw(side: str) -> str:
     return sheet.render(f"Split keyboard, {side} half")
 
 
-def name_nets(side: str) -> int:
-    """Check that the schematic joins the pins the board joins, then give the board KiCad's net names.
+def sync_board(side: str) -> tuple[int, int]:
+    """Check that the schematic joins the pins the board joins, then tie the board to the schematic.
+
+    Each footprint gets the path of its symbol: KiCad's "Update PCB from Schematic" finds a symbol's
+    footprint by it, and without one adds every part a second time.
 
     KiCad names a net with no label after one of its pins, "Net-(...)", and a pin marked unconnected
-    "unconnected-(...)", and the parity check expects the board to carry the same names. They are read
-    from KiCad's own netlist of the schematic, not rebuilt here. Returns the number of nets named.
+    "unconnected-(...)", and the parity check expects the board to carry the same names. They are read,
+    like the paths, from KiCad's own netlist of the schematic, not rebuilt here. Returns the number of
+    nets named and parts linked.
     """
     import pcbnew
     sch = ROOT / "pcb" / side / f"{side}.kicad_sch"
@@ -447,7 +451,7 @@ def name_nets(side: str) -> int:
         out = Path(tmp) / "netlist.net"
         subprocess.run(["kicad-cli", "sch", "export", "netlist", "--format", "kicadsexpr", "-o", str(out), str(sch)],
                        check=True, capture_output=True)
-        nets = find(parse(out.read_text()), "nets")
+        netlist = parse(out.read_text())
     board = pcbnew.LoadBoard(str(sch.with_suffix(".kicad_pcb")))
     pads, joined = defaultdict(list), defaultdict(set)  # pin -> its pads; board net -> its pins
     for fp in board.GetFootprints():
@@ -456,7 +460,7 @@ def name_nets(side: str) -> int:
                 pads[fp.GetReference(), pad.GetNumber()].append(pad)
                 joined[pad.GetNetname()].add((fp.GetReference(), pad.GetNumber()))
     todo = []
-    for net in nets[1:]:
+    for net in find(netlist, "nets")[1:]:
         name = find(net, "name")[1]
         pins = {(find(n, "ref")[1], find(n, "pin")[1]) for n in net if isinstance(n, list) and n[0] == "node"}
         was = {pad.GetNetname() for pin in pins for pad in pads[pin]}
@@ -477,9 +481,15 @@ def name_nets(side: str) -> int:
             for track in board.GetTracks():
                 if track.GetNetname() == old:
                     track.SetNet(item)
-    if todo:
+    linked = 0
+    for comp in find(netlist, "components")[1:]:
+        fp, path = board.FindFootprintByReference(find(comp, "ref")[1]), find(find(comp, "sheetpath"), "tstamps")[1] + find(comp, "tstamps")[1]
+        if fp.GetPath().AsString() != path:
+            fp.SetPath(pcbnew.KIID_PATH(path))
+            linked += 1
+    if todo or linked:
         pcbnew.SaveBoard(str(sch.with_suffix(".kicad_pcb")), board)
-    return len(todo)
+    return len(todo), linked
 
 
 def main() -> int:
@@ -494,7 +504,7 @@ def main() -> int:
         (out.parent / "sym-lib-table").write_text(
             '(sym_lib_table\n  (version 7)\n  (lib (name "%s")(type "KiCad")(uri "${KIPRJMOD}/../../parts/symbols/keyboard.kicad_sym")'
             '(options "")(descr "The symbols this keyboard uses"))\n)\n' % LIB)
-        print(f"wrote {out.relative_to(ROOT)}; named {name_nets(side)} nets on the board")
+        print("wrote {}; on the board, named {} nets and linked {} parts".format(out.relative_to(ROOT), *sync_board(side)))
     return 0
 
 
