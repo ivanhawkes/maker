@@ -20,7 +20,7 @@ No parts, firmware versions, manufacturing orders, or geometry changes are appro
 - **Confirmed:** The existing prototype is for the left hand and its layout is accepted, with possible small changes later. **Pinned (owner, 2026-11-23):** the reference is now [`layout/layout.yaml`](../layout/layout.yaml) as it stands, not the prototype file; designs are checked against it.
 - **Confirmed:** Two mirrored, independently rechargeable, BLE-connected halves with Cherry MX-compatible switches, under-key RGB, and optional tenting; a separate BLE desk controller connects to the PC by USB; firmware is open source.
 - **Confirmed:** The owner intends to print the case designs on a Bambu Labs X2D; model specifications, material, and settings remain to be verified.
-- **Confirmed:** PCBs are intended to be manufactured by PCBWay or JLCPCB. The keyboard must work without any RGB LEDs populated.
+- **Confirmed:** PCBs are intended to be manufactured by PCBWay or JLCPCB. **Decided (owner, 2026-12-16): JLCPCB** ([pcb.md](pcb.md#fab-house-design-rules-2026-11-23)). The keyboard must work without any RGB LEDs populated.
 - **Confirmed:** The owner has non-wireless Raspberry Pi Pico and Pico 2 boards in stock. They cannot provide the required BLE links by themselves.
 - **Confirmed:** The owner also has boards from this [ESP32-S3 development board listing](https://www.aliexpress.com/item/1005006418608267.html). The listing offers N16R8 and N8R2 variants; the actual variant, USB connections, pinout, and available quantity remain to be verified on the boards.
 - **Confirmed:** Other controller options require ordering from China and may take weeks to arrive.

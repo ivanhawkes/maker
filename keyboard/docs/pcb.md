@@ -1,6 +1,6 @@
 # PCB Design Brief
 
-Status: design started 2026-11-23. **v5 (two layers, 2026-12-16): both boards fully routed by script, DRC clean.**
+Status: design started 2026-11-23. **Rev. 0.1 (two layers, 2026-12-16): both boards fully routed by script, DRC clean; JLCPCB chosen.**
 Generate and route with `python tools/pcb_generate.py` (no autorouter; about 35 s); the boards
 are written to `pcb/left/left.kicad_pcb` and `pcb/right/right.kicad_pcb`. The
 [fabrication files](#fabrication-outputs-2026-11-24) are generated and checked on the computer;
@@ -586,6 +586,29 @@ so either house can make it. The values live in `FAB_MIN` and `CUSTOM_RULES` in
 | Hole position tolerance | ±0.075 mm | ±0.075 mm | — |
 | PTH hole tolerance | +0.13 / −0.08 mm | ±0.08 mm | — |
 
+**JLCPCB chosen (owner, 2026-12-16); its page read again and the rev. 0.1 boards checked the same
+day.** Every JLCPCB figure in the table is unchanged on the page (it carries no date). The page
+also says cut-outs without rounded corners are not supported; non-plated hole tolerance and the
+router's diameter are not stated. `tools/pcb_check.py`, which runs the DRC at the board settings
+above, all at or stricter than JLCPCB's: 0 errors, 0 unconnected on both boards
+(fingerprints `40ab6cd9b1b706ca`, `1109ce46b7c6ba29`). Read from the boards with a script:
+
+| Item | Boards (both) | JLCPCB |
+| --- | --- | --- |
+| Track widths | 0.25 and 0.5 mm | 0.10 mm minimum |
+| Vias, hole / diameter | 0.3 / 0.6 and 0.4 / 0.8 mm | No surcharge from 0.3 mm hole, or 0.45 mm diameter |
+| Plated holes, ring | 0.75 and 3.0 mm with 0.26 mm; 1.0 mm with 0.4 mm | 0.25 mm recommended, 0.18 mm minimum |
+| Non-plated holes | 0.9 mm smallest | 0.5 mm minimum |
+| LED cut-outs | 28 a board, every corner an arc; pads 0.2467 mm from the cut | Rounded corners needed; copper to edge 0.2 mm |
+| Outline | 165.6 × 114.4 mm, straight lines | Inside corners will take the router's radius (not stated) |
+| Silkscreen text | 1.0 mm and 1.5 mm; **48 labels a board at 0.8 mm** | 1.0 mm minimum |
+
+- The 48 small labels are the controller footprint's pin names (the DRC's `text_height`
+  warning). They may print illegibly; nothing electrical depends on them. Not changed.
+- The plated ø3.0 socket holes are within every rule; the tolerance (+0.13 / −0.08 mm) is the
+  [open item](#open-items) about the socket barrel, still for the owner to decide.
+- Not checked: the Gerbers in JLCPCB's own viewer, the price, and what the cut-outs cost.
+
 DRC with these rules (KiCad 10.0.8, the v1 routed boards, not re-routed):
 
 - The track-width errors from Freerouting's neck-downs are gone, apart from one 0.125 mm
@@ -1136,7 +1159,8 @@ nothing here can be changed on these boards. It settles point 6 of the
 
 Generated and checked on the computer only. **Nothing is ordered or sent, and this is not
 approval to order.** The bought parts are still to be measured against the 1:1 prints, the
-board house is not chosen, and both houses' rule pages are to be re-read first.
+board house is JLCPCB (owner, 2026-12-16), whose rule page was read again that day and is to be
+read once more at the order.
 
 **Regenerated 2026-12-16** from the two-layer boards at
 [rev. 0.1](#rev-01-bypass-capacitors-and-marks-2026-12-16); the files and the check figures
@@ -1212,7 +1236,7 @@ own small parsers and compared with the board as `pcbnew` reads it:
   Prices are not looked up.
 
 **Before an order** (the owner orders; ask first): measure the parts against the 1:1 prints;
-choose the house and re-read its [rules](#fab-house-design-rules-2026-11-23); run
+re-read JLCPCB's [rules](#fab-house-design-rules-2026-11-23); run
 `tools/pcb_check.py`, then `tools/fab_generate.py`; load each zip into the house's own viewer
 and compare it with KiCad; give 2 layers, 1.6 mm, and the answer on
 non-plated socket holes ([open items](#open-items)); check what the 28 cut-outs inside the
