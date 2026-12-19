@@ -82,32 +82,34 @@ flashed or measured.
   P0.09, P0.10, P1.11, P1.13, P1.15, P0.02, P0.29 and P0.31.
 - **Pin use:** P0.09 and P0.10 are the nRF52840's NFC pins. Which pins Nordic limits to
   low-frequency I/O must be checked in the nRF52840 Product Specification before the LED data
-  pin is chosen. LED data runs at about 800 kHz.
+  pin is chosen. The current SPI encoding sends LED symbols at 500 kbit/s.
 - **Power:** VCC is "3.3V", with the regulator's current limit not stated. The board charges
   a "3.7v" LiPo from USB-C at about 100 mA, or about 500 mA with the "boost" jumper; the docs
   suggest 100–500 mAh cells at the default rate and up to 2000 mAh. The docs warn LEDs "can eat
   1mA each even when off".
 - **Assembly:** do not socket B+ or B−.
 
-**Pin budget per half (proposal, not a pin assignment).**
+**Pin budget per half, rev. 0.2** ([pin assignments](../pcb/pins.yaml))
 
 | Function | Pins | Notes |
 | --- | --- | --- |
 | 4 × 7 matrix with diodes | 11 | Matrix scanning is low-frequency |
-| LED data | 1 | Use a pin Nordic does not restrict |
-| LED power | 0 | The board's P0.13-switched VCC, if the LED supply question is settled that way |
+| LED data | 1 | P0.11 drives U2 A. U2 BY drives LED24 through R4 |
+| LED power | 1 | P0.31 drives Q2. P0.13 controls VCC for U2 VCCA |
+| Translator OE | 1 | P0.29 enables U2 after startup |
 | Battery sense | 0 | v2 internal monitor |
-| **Total** | **12 of 18** | 6 spare |
+| **Total** | **14 of 18** | Two spare GPIOs and two NFC pins to avoid. |
 
-**LED supply (option B decided 2026-11-23; see [pcb.md](pcb.md#optional-leds)).** The SK6812MINI-E is rated for 3.7–5.5 V
-([datasheet mirror](https://akizukidenshi.com/goodsaffix/sk6812mini-e.pdf)), with VIH ≥ 0.7 VDD.
-The nice!nano's switched VCC is 3.3 V, below that range. The options:
+**LED supply.** The owner chose option B on 2026-11-23. The [rev. 0.1 review](pcb.md#rgb-power-and-data-review-2026-12-19)
+found two open issues with the SK6812MINI-E. It needs 3.7–5.5 V at the LED, and its data
+input can feed the chain while the supply is off. The [rev. 0.2 translator](pcb.md#rev-02-led-data-translator)
+addresses the data interface. Low-voltage operation still needs a decision.
 
 | Option | Approach | Tradeoffs |
 | --- | --- | --- |
 | A | SK6812MINI-E on the 3.3 V switched VCC | Common hobby practice, but out of specification; colour and brightness may suffer. Simplest. Bench test before relying on it |
-| B | LEDs on the battery through a GPIO-controlled load switch | 3.0–4.2 V, so in specification only above 3.7 V; the 3.3 V data meets VIH at 4.2 V. One extra part |
-| C | 5 V boost plus a level shifter, both switched off when dark | Within specification; more parts and board area |
+| B | LEDs on the battery through a GPIO-controlled load switch | Avoids converter losses. Needs a low-voltage lighting cutoff allowing for voltage drop under load. |
+| C | 5 V boost with true shutdown plus a level shifter | Supports lighting over more of the discharge. Adds parts, board area and losses, and increases battery current at low voltage. |
 | D | A reverse-mount addressable LED rated for 3.3 V | None found in this search; needs more research |
 
 - **Current:** whichever option is chosen, lighting needs a brightness cap. 28 LEDs at full

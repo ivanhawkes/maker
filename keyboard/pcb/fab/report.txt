@@ -1,20 +1,24 @@
 left: ok   every copper zone is filled as saved
 left: ok   9 Gerbers and 2 drill files written
-left: ok   layers drawn: F.Cu 13656, B.Cu 20946, F.Paste 11, B.Paste 256, F.SilkS 8605, B.SilkS 24270, F.Mask 7608, B.Mask 19612, Edge.Cuts 244
+left: ok   layers drawn: F.Cu 13764, B.Cu 21313, F.Paste 11, B.Paste 270, F.SilkS 8610, B.SilkS 25090, F.Mask 7608, B.Mask 20276, Edge.Cuts 244
 left: ok   outline 165.53 x 114.32 mm, the board's
-left: ok   holes as on the board: 110 x 0.3, 100 x 0.4, 2 x 0.75, 24 x 1, 56 x 3, 2 x 0.9 NPTH, 56 x 1.75 NPTH, 4 x 3.2 NPTH, 28 x 3.988 NPTH
-left: ok   all 382 holes inside the outline
+left: ok   holes as on the board: 117 x 0.3, 96 x 0.4, 2 x 0.75, 24 x 1, 56 x 3, 2 x 0.9 NPTH, 56 x 1.75 NPTH, 4 x 3.2 NPTH, 28 x 3.988 NPTH
+left: ok   all 385 holes inside the outline
 left: ok   every plated hole is on a F.Cu pad or via
 left: ok   every plated hole is on a B.Cu pad or via
-left: ok   placement file: 102 parts, 99 on the bottom; parts list: 102 parts
-left: board sha256 71e0093616782b7faa7ec81362e7701d84f0bcdf96157fc0b0252af2cbbab293
+left: ok   placement file: 107 parts, 104 on the bottom; parts list: 107 parts
+left: board sha256 f1731152c6f1ea4a3b3f29d9bb3a32551f83464533f9e9248fafed09f92a9eba
 right: ok   every copper zone is filled as saved
 right: ok   9 Gerbers and 2 drill files written
-right: ok   layers drawn: F.Cu 13596, B.Cu 19745, F.Paste 11, B.Paste 256, F.SilkS 8592, B.SilkS 24215, F.Mask 7614, B.Mask 19538, Edge.Cuts 244
+right: ok   layers drawn: F.Cu 13552, B.Cu 20099, F.Paste 11, B.Paste 270, F.SilkS 8597, B.SilkS 25035, F.Mask 7614, B.Mask 20202, Edge.Cuts 244
 right: ok   outline 165.53 x 114.32 mm, the board's
-right: ok   holes as on the board: 111 x 0.3, 112 x 0.4, 2 x 0.75, 24 x 1, 56 x 3, 2 x 0.9 NPTH, 56 x 1.75 NPTH, 4 x 3.2 NPTH, 28 x 3.988 NPTH
-right: ok   all 395 holes inside the outline
+right: ok   holes as on the board: 115 x 0.3, 114 x 0.4, 2 x 0.75, 24 x 1, 56 x 3, 2 x 0.9 NPTH, 56 x 1.75 NPTH, 4 x 3.2 NPTH, 28 x 3.988 NPTH
+right: ok   all 401 holes inside the outline
 right: ok   every plated hole is on a F.Cu pad or via
 right: ok   every plated hole is on a B.Cu pad or via
-right: ok   placement file: 102 parts, 99 on the bottom; parts list: 102 parts
-right: board sha256 c6ed918cf94329619073cd1106acfb06eab02da4dd6176334b55ed7a2a090f74
+right: ok   placement file: 107 parts, 104 on the bottom; parts list: 107 parts
+right: board sha256 6ea5ab935f482af8ee1ae29246495062456562369ae908152497f33ceff84e04
+sourcing.yaml sha256 7566e3367547c6ad2a102153b5ef6146ea353a2994d976e66bc936217f272129
+lcsc-purchase.csv sha256 6a07af53f0e0b3d5f51493b1a75f686cf8f45647ecc74e945a2f545cad36b6dc
+left-bom.csv sha256 1a194debf82941bb1935725e63e4e75e53ed862a0d1fae62893807aabf822b83
+right-bom.csv sha256 1a194debf82941bb1935725e63e4e75e53ed862a0d1fae62893807aabf822b83

@@ -55,7 +55,7 @@ def review(side: str) -> list[str]:
 
     # A net with no label in the schematic is named by KiCad after one of its pins. Here such nets go
     # by what they do, found from one pin each; the checks below test the rest of their pins.
-    local = {"Q1.1": "LED_GATE", "Q2.3": "LED_GATE_DRV", "R4.1": "LED_DIN", "R4.2": "LED_DIN"}
+    local = {"Q1.1": "LED_GATE", "Q2.3": "LED_GATE_DRV", "R4.2": "LED_DIN"}
     local |= {f"SW{r[3:]}.1": f"K_{r[3:]}" for r in fps if r.startswith("LED")}
     local |= {f"{r}.2": f"LED_DOUT{r[3:]}" for r in fps if r.startswith("LED")}
     alias = {p.GetNetname(): local[f"{ref}.{p.GetNumber()}"] for ref, fp in fps.items() for p in fp.Pads()
@@ -85,8 +85,9 @@ def review(side: str) -> list[str]:
     # --- netlist: controller pads against pins.yaml
     want = {pad: f"ROW_{r}" for r, pad in pins["rows"].items()}
     want |= {pad: f"COL_{c}" for c, pad in pins["columns"].items()}
-    want |= {pins["led_data"]: "LED_DATA", pins["led_power_enable"]: "LED_EN", pins["power"]["rst"]: "RST",
-             pins["power"]["raw"]: "VBAT"}  # the 3.3 V output pad is unused: no net
+    want |= {pins["led_output_enable"]: "LED_OE", pins["power"]["vcc"]: "VCC_3V3_SW",
+             pins["led_data"]: "LED_DATA", pins["led_power_enable"]: "LED_EN", pins["power"]["rst"]: "RST",
+             pins["power"]["raw"]: "VBAT"}
     want |= {pad: "GND" for pad in pins["power"]["gnd"]}
     for pad in pins["controller"]["pads"]:
         got = net_of("U1", str(pad))
@@ -112,27 +113,25 @@ def review(side: str) -> list[str]:
     print(f"matrix: {n_keys} keys on {len(matrix)} distinct row/column pairs, "
           f"{len({r for r, _ in matrix})} rows x {len({c for _, c in matrix})} columns, as the firmware's transform")
 
-    # --- netlist: LED chain, walked from R4, the series resistor on the controller's data pad
-    if {net_of("R4", "1"), net_of("R4", "2")} != {"LED_DATA", "LED_DIN"} or len(members["LED_DATA"]) != 2:
-        bad.append(f"R4: nets {net_of('R4', '1')}, {net_of('R4', '2')}; LED_DATA {sorted(members['LED_DATA'])}")
+    # The first DIN also has R6. All later links join exactly one output to one input.
     led_din = {net_of(r, "4"): r for r in fps if r.startswith("LED")}
     chain, net = [], "LED_DIN"
-    while net in led_din:
+    while net in led_din and led_din[net] not in chain:
         led = led_din[net]
         chain.append(led)
         if net_of(led, "1") != "VLED" or net_of(led, "3") != "GND":
             bad.append(f"{led}: supply pads on {net_of(led, '1')}, {net_of(led, '3')}")
-        if len(members[net]) != 2:
+        if net != "LED_DIN" and len(members[net]) != 2:
             bad.append(f"{net}: {sorted(members[net])}")
         net = net_of(led, "2")
     if len(chain) != n_keys or net != "":  # the last LED's output has no net
         bad.append(f"LED chain: {len(chain)} LEDs, ends on {net!r}")
-    print(f"LED chain: {len(chain)} LEDs in one chain from U1.{pins['led_data']} through R4, "
+    print(f"LED chain: {len(chain)} LEDs in one chain from U1.{pins['led_data']} through U2 and R4, "
           f"{chain[0]} ({fps['SW' + chain[0][3:]].GetValue()}) to {chain[-1]} ({fps['SW' + chain[-1][3:]].GetValue()})")
 
     # --- netlist: power and the load switch
     on_pad = "1" if side == "left" else "3"
-    bypass = {r for r in fps if r[0] == "C" and r[1:].isdigit()} - {"C1", "C2"}   # one a column and one by the thumbs
+    bypass = {r for r in fps if r[0] == "C" and r[1:].isdigit()} - {"C1", "C2", "C10", "C11"}   # one a column and one by the thumbs
     if len(bypass) != 7:
         bad.append(f"VLED bypass capacitors: {sorted(bypass)}, not 7")
     expect = {
@@ -141,9 +140,15 @@ def review(side: str) -> list[str]:
         "LED_GATE": {"Q1.1", "R1.2", "C2.2"},     # and one end of R3, checked below
         "LED_GATE_DRV": {"Q2.3"},                 # and the other
         "LED_EN": {f"U1.{pins['led_power_enable']}", "Q2.1", "R2.1"},
+        "LED_OE": {f"U1.{pins['led_output_enable']}", "U2.5", "R5.1"},
+        "VCC_3V3_SW": {f"U1.{pins['power']['vcc']}", "U2.1", "C10.1"},
+        "LED_DATA": {f"U1.{pins['led_data']}", "U2.3"},
+        "LED_SHIFTED": {"U2.4", "R4.1"},
+        "LED_DIN": {"R4.2", "R6.1", "LED24.4"},
         "RST": {f"U1.{pins['power']['rst']}", "SW_RST1.1"},
-        "VLED": {"Q1.3", "C1.1"} | {f"{l}.1" for l in chain} | {f"{c}.1" for c in bypass},
-        "GND": {"J1.2", "Q2.2", "R2.2", "C1.2", "SW_RST1.2"} | {f"U1.{p}" for p in pins["power"]["gnd"]} | {f"{l}.3" for l in chain} | {f"{c}.2" for c in bypass},
+        "VLED": {"Q1.3", "C1.1", "C11.1", "U2.6"} | {f"{l}.1" for l in chain} | {f"{c}.1" for c in bypass},
+        "GND": {"U2.2", "R5.2", "R6.2", "C10.2", "C11.2",
+                "J1.2", "Q2.2", "R2.2", "C1.2", "SW_RST1.2"} | {f"U1.{p}" for p in pins["power"]["gnd"]} | {f"{l}.3" for l in chain} | {f"{c}.2" for c in bypass},
     }
     if {net_of("R3", "1"), net_of("R3", "2")} != {"LED_GATE", "LED_GATE_DRV"}:
         bad.append(f"R3: nets {net_of('R3', '1')}, {net_of('R3', '2')}")
@@ -167,7 +172,7 @@ def review(side: str) -> list[str]:
         return length, ohms, sorted({w for *_, w in tracks[net]}), sorted({(d, h) for _, d, h in vias[net]})
 
     print("copper (all of a net's tracks in series: an upper bound on any one path):")
-    for net in ("BAT_IN", "VBAT", "LED_GATE", "LED_GATE_DRV", "LED_EN", "LED_DATA", "LED_DIN", "RST"):
+    for net in ("BAT_IN", "VBAT", "LED_GATE", "LED_GATE_DRV", "LED_EN", "LED_OE", "VCC_3V3_SW", "LED_DATA", "LED_SHIFTED", "LED_DIN", "RST"):
         length, ohms, widths, vs = copper(net)
         print(f"  {net:12s} {length:6.1f} mm, widths {widths} mm, {ohms * 1e3:5.1f} mohm, {len(vias[net])} vias {vs}")
     links = [(copper(n)[0], n, len(vias[n])) for n in members if n.startswith("LED_D") and n not in ("LED_DATA", "LED_DIN", "LED_DOUT_END")]

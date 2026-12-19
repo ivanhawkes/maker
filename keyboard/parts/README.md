@@ -6,13 +6,23 @@ particular KiCad library version. The parts themselves, quantities and distribut
 in [docs/pcb.md](../docs/pcb.md#provisional-parts-list-2026-11-23).
 
 **None of this is verified against physical parts.** Footprints have not been measured against
-the bought parts, and the 3D models have not been opened or checked for scale and orientation.
+the bought parts, and model dimensions and mounting still need checking against bought parts.
+
+## Sourcing
+
+[Supplier comparison](../docs/pcb.md#provisional-parts-list-2026-11-23) · [LCSC purchase CSV](../pcb/fab/lcsc-purchase.csv) · [Left BOM](../pcb/fab/left/left-bom.csv) · [Right BOM](../pcb/fab/right/right-bom.csv)
+
+The LCSC numbers come from [sourcing.yaml](sourcing.yaml). Both BOMs keep the design
+MPN separate from the offered MPN. The two capacitor options are
+[KEMET 1 µF](datasheets/KEMET_C1206C105K5RACTU.pdf) and
+[Yageo 100 nF](datasheets/Yageo_CC_X7R_V26.pdf). Confirm clearance and performance
+before substituting. The KEMET 50 V 1 µF part is 1.6 ± 0.2 mm high before soldering.
 
 ## Layout
 
 | Folder | Contents |
 | --- | --- |
-| `footprints/kicad/` | The nine KiCad stock footprints the generator uses, with `SOURCE.txt`, `LICENSE.md` and checksums |
+| `footprints/kicad/` | The KiCad stock footprints the generator uses, with `SOURCE.txt`, `LICENSE.md` and checksums |
 | `footprints/marbastlib/` | The hot-swap socket and Pro Micro footprints, pinned to marbastlib commit `6b0a9a7` |
 | `3d/kicad/` | STEP models for the KiCad footprints |
 | `3d/third-party/` | STEP models from other open repositories, with `SOURCES.tsv` |
@@ -39,9 +49,27 @@ installed KiCad libraries.
 | SW_RST1, and the dongle's reset | E-Switch TL3342F160QG | `kicad/Button_Switch_SMD.pretty/SW_SPST_TL3342` | `kicad/SW_SPST_TL3342.step` | `E-Switch_TL3342_series_tactile_switch.pdf`, `E-Switch_TL3342F160QG_drawing.pdf` |
 | Q1 | Diodes DMG2305UX-7 (P-MOSFET) | `kicad/Package_TO_SOT_SMD.pretty/SOT-23_Handsoldering` | `kicad/SOT-23.step` | `Diodes_DMG2305UX_P-channel_MOSFET_SOT-23.pdf` |
 | Q2 | onsemi BSS138 (N-MOSFET) | Same | Same | `onsemi_BSS138_N-channel_MOSFET_SOT-23.pdf` |
-| R1, R2 | Yageo RC1206FR-07100KL | `kicad/Resistor_SMD.pretty/R_1206_3216Metric_Pad1.30x1.75mm_HandSolder` | `kicad/R_1206_3216Metric.step` | `Yageo_RC_series_chip_resistors.pdf` |
+| U2 | TI TXU0101DBVR, [LCSC C7136368](https://www.lcsc.com/product-detail/C7136368.html), [Mouser 595-TXU0101DBVR](https://www.mouser.com/en/ProductDetail/Texas-Instruments/TXU0101DBVR) | `kicad/Package_TO_SOT_SMD.pretty/SOT-23-6_Handsoldering` | `kicad/SOT-23-6.step` | [TI SCES940A](datasheets/TI_TXU0101_SCES940A.pdf) |
+| R1, R2, R5 | Yageo RC1206FR-07100KL | `kicad/Resistor_SMD.pretty/R_1206_3216Metric_Pad1.30x1.75mm_HandSolder` | `kicad/R_1206_3216Metric.step` | `Yageo_RC_series_chip_resistors.pdf` |
+| R3, R6 | Yageo RC1206FR-0710KL, 10 kΩ | Same as R1 | Same as R1 | [Yageo RC series](datasheets/Yageo_RC_series_chip_resistors.pdf) |
+| R4 | Yageo RC1206FR-07470RL, 470 Ω | Same as R1 | Same as R1 | Same as R3 |
+| C2 | KEMET C1206C105K4RACTU, 1 µF 16 V X7R | Same as C1 | Same as C1 | [KEMET C2](datasheets/KEMET_C1206C105K4RACTU.pdf) |
+| C3–C11 | KEMET 100 nF X7R, 16 V minimum | Same as C1 | Same as C1 | [C1002 series](datasheets/KEMET_C1002_X7R_MLCC.pdf), [16 V](datasheets/KEMET_C1206C104K4RACTU.pdf), [50 V Mouser option](datasheets/KEMET_C1206C104K5RACTU.pdf) |
 | C1 | Samsung CL31A106KAHNNNE | `kicad/Capacitor_SMD.pretty/C_1206_3216Metric_Pad1.33x1.80mm_HandSolder` | `kicad/C_1206_3216Metric.step` | `Samsung_CL31A106KAHNNNE_10uF_25V_X5R_1206_spec.pdf` |
 | (battery) | Core Electronics CE04375, 400 mAh, 38 × 25 × 6 mm, JST-PH: the cell the case is designed around ([case.md](../docs/case.md)); not ordered | — | — | `CoreElectronics_CE04375_LiPo_400mAh_PCM_datasheet.pdf` (the protection board only; no cell datasheet is published). `Adafruit_1578_LiPo_500mAh_datasheet.pdf`, `Adafruit_258_LiPo_1200mAh_503562.pdf` are examples of the type |
+
+## Rev. 0.2 LED interface (2026-12-19)
+
+The [circuit and pin table](../docs/pcb.md#rev-02-led-data-translator) use the **DBV**
+version of U2. Its 0.95 mm lead pitch matches the local six-pad footprint. Check pin 1
+on the underside assembly view before soldering. The generic 1206 STEP block is taller
+than the KEMET parts. The 100 nF parts are 0.78 ± 0.10 mm high and C2 is 1.2 ± 0.2 mm. The case uses a 2 mm
+clearance envelope. Both capacitor ratings above meet the 16 V minimum on the schematic.
+
+The new PDFs are original manufacturer downloads. For the part-specific sheets use
+`curl -fL <source_url> -o <filename>` with the URL and name in
+[datasheets/SOURCES.tsv](datasheets/SOURCES.tsv). Verify against the recorded SHA-256
+before relying on an exact revision. The existing Yageo RC series covers R5 and R6.
 
 ## Read From These Files (2026-11-23)
 

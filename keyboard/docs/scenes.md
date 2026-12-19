@@ -1,9 +1,11 @@
 # Showcase Scenes
 
-Status: **built 2026-11-23; both files and every still made again 2026-11-24**, with the retro
-case in its chosen filament colours. These are pictures of the design files, not of a
-built keyboard: nothing here is evidence of fit or function. The keycaps are the published
-models, not yet checked against the owner's set.
+**Rev. 0.2, 2026-12-19.** The new board views show the underside of the
+[left half](../cad/scenes/renders/1080p/kb1-pcb-1-TXU0101.png) and
+[right half](../cad/scenes/renders/1080p/retro-pcb-1-TXU0101.png).
+U2 is the six-lead package at the centre. The tan components above it are C10 and C11,
+with R5 above them. The two black resistors below U2 are R4 and R6.
+These are design references. Fit and operation still need physical tests.
 
 Two Blender files, `cad/scenes/kb1.blend` (keyboard 1, black) and `cad/scenes/retro.blend`
 (keyboard 2, off-white with a burnt orange plate and stripe), are made by script from the
@@ -12,14 +14,16 @@ running the two scripts again. Do not edit the files: change `tools/scene_build.
 
 ## What Is In Them
 
-Each file has two scenes:
+Each file has three scenes.
 
 | Scene | Shows |
 | --- | --- |
 | `assembled` | Both halves on a desk, each turned 8° outwards. The retro one stands on its raked plinth |
 | `exploded` | The left half taken apart along its assembly axis: screws, tray, battery, board, controller, plate, lid, switches, keycaps; and for the retro case its plinth and stripe ring |
+| `pcb` | Underside close-up of U2 on the left PCB in kb1 and the right PCB in retro |
 
-Each scene has five cameras, bound to timeline markers: frames 1 to 5 step through them.
+The first two scenes have five cameras each, bound to timeline markers at frames 1–5.
+The PCB scene has one camera at frame 1.
 
 | Frame | Assembled | Exploded |
 | --- | --- | --- |
@@ -35,10 +39,12 @@ rim-lit on a dark floor for the black keyboard; warm on a brown floor for the re
 
 **What is modelled and what is a stand-in.** The printed parts are the generated case files.
 The keycaps are the KLP Lamé models and the switch is kiswitch's MX model, coloured as a
-Kailh Speed Bronze from memory (clear top, bronze stem; the white base is a guess). The board
-is the bare outline in green, and the controller, battery and screws are plain shapes of the
-right size and position, taken from the case generator's own check blocks. No diodes, sockets,
-LEDs, connector or wiring are shown.
+Kailh Speed Bronze from memory (clear top, bronze stem; the white base is a guess). The bare board, holes,
+pads and selected RGB parts (U2, Q1–2, R1–6, C1–11) come from KiCad STEP exports.
+Finishes and contact colours are illustrative. Tracks, silkscreen, solder, diodes,
+hot-swap sockets, LEDs, connector and wiring are omitted. Controller, battery and
+screws use the case generator's reference dimensions. Use the [PCB prints](../pcb/print/)
+and KiCad files for orientation and assembly.
 
 ## Keycaps
 
@@ -62,11 +68,12 @@ look right (2026-11-24). The caps themselves are still to be measured.
 ## Making Them
 
 ```sh
-FreeCADCmd tools/scene_export.py                                 # meshes for Blender; about 1 minute
+FreeCADCmd tools/scene_export.py                                 # meshes from KiCad 10.0.8 and FreeCAD 1.1.4
 blender -b --python tools/scene_build.py                         # the two .blend files only
-blender -b --python tools/scene_build.py -- --render             # and 20 stills at 1920 x 1080
+blender -b --python tools/scene_build.py -- --render             # and 22 stills at 1920 x 1080
 blender -b --python tools/scene_build.py -- --render --size 2k   # 2560 x 1440
 blender -b --python tools/scene_build.py -- --render --size 4k   # 3840 x 2160
+blender -b --python-exit-code 1 --python tools/scene_build.py -- --render --size both  # 1080p and 4k
 # a trial of filament colours on the retro case (body, accent; hex codes), hero views only:
 blender -b --python tools/scene_build.py -- --render --colours darkbeige-orange=DBC8B6,FF671F --camera "1 hero"
 ```
@@ -74,7 +81,7 @@ blender -b --python tools/scene_build.py -- --render --colours darkbeige-orange=
 `--only kb1` or `--only retro` does one keyboard. `--preview` renders small quick stills into
 `cad/scenes/build/preview/` and leaves the kept files alone; use it to try a change.
 
-Blender has no STEP import, so `tools/scene_export.py` converts the case parts, the five
+Blender has no STEP import, so `tools/scene_export.py` converts the KiCad STEP exports, the case parts, the five
 keycap models and the switch to STL in `cad/scenes/build/` (not kept in git), with a manifest
 of positions. Run it after any case generator. Stills go to `cad/scenes/renders/<size>/`,
 named `<keyboard>-<scene>-<camera>.png`.
@@ -86,18 +93,16 @@ back to the CPU. Measured here: the 20 stills at 4k took 10 minutes on the 5060 
 8 minutes 35 seconds on both cards. The second card helps little. Keeping the scene
 loaded between stills (`use_persistent_data`) was tried and made no difference: about 22
 seconds a still either way. What the rest of that time goes on has not been measured. On the CPU (a Ryzen 9 3900X) the 1080p set took 24
-minutes and one 4k still 4 minutes, about eight times slower. The stills in the repository
-are from 2026-12-16, on both cards, after the cases were regenerated for the rev. 0.1 boards
-([pcb.md](pcb.md#rev-01-bypass-capacitors-and-marks-2026-12-16)): the export took 18 seconds, the
-1080p set 2 minutes 26 seconds and the 4k set 8 minutes 25 seconds, each with the scenes built
-first; all three exited 0. The 2k set has not been rendered.
+minutes and one 4k still 4 minutes, about eight times slower. Those figures are for the earlier 20-camera set.
+The new set has 22 views per size. The two kept sizes use 160 maximum samples,
+adaptive threshold 0.015 and denoising. The 2k set is optional.
 
 ## Credit And Licence
 
 The keycap models are **KLP Lamé by braindefender**
-(<https://github.com/braindefender/KLP-Lame-Keycaps>), CC BY-SA 4.0. The scene files and every
-picture rendered from them contain those models, so they are CC BY-SA 4.0 as well and must
-carry that credit wherever they are shown. The switch model is from kiswitch (MIT / CC BY-SA
+(<https://github.com/braindefender/KLP-Lame-Keycaps>), CC BY-SA 4.0. The scene files and keycap views are CC BY-SA 4.0 and must
+carry that credit wherever they are shown. The PCB components use the
+[KiCad library licence](../parts/3d/kicad/LICENSE.md). The switch model is from kiswitch (MIT / CC BY-SA
 4.0). The same note is in a text block named `CREDITS` inside each `.blend` file.
 
 ## Limits

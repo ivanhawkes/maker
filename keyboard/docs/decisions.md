@@ -9,7 +9,7 @@ No parts, firmware versions, manufacturing orders, or geometry changes are appro
 | Construction | Decided 2026-11-23: two mirrored PCBs, bare boards hand-soldered by the owner, the nice!nano on low-profile sockets, JST-PH battery connector, power switch and reset button (see [pcb.md](pcb.md)). Still open: JLCPCB or PCBWay. | Electrical, case, cost, serviceability |
 | Controllers and firmware | The board bought for all three parts is a Tenstar Robot "ProMicro NRF52840", a nice!nano v2 clone: the target controller subject to testing (owner, 2026-11-24; [controller.md](controller.md)). ZMK `main` is pinned to a commit (see the decision record). | GPIO, charging, BLE, USB, firmware |
 | Batteries and charging | Target runtime is at least 8 weeks per charge with RGB off (owner, 2026-11-24), charging through the dev board's USB-C. The case is designed around the Core Electronics CE04375 (400 mAh), to be revisited when a cell is in hand (see the record below). Use while charging, replaceability and the safety review remain open. | Power budget, safety, case |
-| RGB | Agreed: one optional LED per key, ambient global effects, off when idle, on while typing, fading to black after 60 s without a key press, LED power switched off in hardware. The fade is written (in over 50 ms, out over 5 s; compiled, not run: [firmware](../firmware/README.md#lighting)), the cap is 20 % and the supply is option B. Still to choose: the LED part. | Firmware, LED selection, power |
+| RGB | One optional LED per key, ambient effects, hardware power-off when unused, 20 % cap and option B supply agreed. The [fade](../firmware/README.md#lighting) is compiled only. Rev. 0.2 adds [TXU0101 isolation](pcb.md#rev-02-led-data-translator) and firmware sequencing. LED selection and a low-battery cutoff versus regulation remain open. | Firmware, LED selection, power |
 | Tenting | Interchangeable printed wedges are approved; determine comfortable angles, attachment method, and stability while preserving flat use. | Case and stability |
 | 3D printing | Confirm the exact X2D model and build volume, material, nozzle, slicer, and desired finish; what tolerances have been calibrated? | Case geometry, strength, fit |
 | Desk controller | A small OLED status display is agreed. Preferred size, USB connector and cable, any buttons besides reset (decided 2026-11-24, below), and desk placement? | Enclosure and central hardware |
@@ -88,3 +88,12 @@ No parts, firmware versions, manufacturing orders, or geometry changes are appro
   - VLED has no plane on two layers, so it is routed: a 0.5 mm trunk and 0.25 mm branches, sized from the LEDs' current (owner asked, 2026-12-16; [pcb.md](pcb.md#v5-two-layers-2026-12-16)). **Decided (owner, 2026-12-16, on Claude's recommendation):** not a capacitor at every LED, but seven 100 nF a half, one where each column's branch leaves the trunk and one by the thumbs ([pcb.md](pcb.md#rev-01-bypass-capacitors-and-marks-2026-12-16)).
   - **Decided (owner, 2026-12-16): marks.** No JLCPCB order number or other added mark: it is optional since May 2026. The front silkscreen carries `ILH` and `rev. 0.1`, in a place Claude chose ([pcb.md](pcb.md#marks-a-board-house-adds-and-ours-2026-12-16)).
 - **Decided 2026-11-22:** ZMK firmware, with the desk controller as central and both halves as peripherals (see [concept.md](concept.md) and [architecture.md](architecture.md)). The release to pin is still open.
+### RGB interface revision (2026-12-19)
+
+At the owner's request the PCB and schematic generators were used again for rev. 0.2
+after checking the existing boards for manual changes. The [interface](pcb.md#rev-02-led-data-translator)
+adds U2, two bypass capacitors and two pull-downs per half. The pin choice, delay and
+component values are design choices for bench verification. P0.29 switches OE. The
+firmware owns both supply enables, with an initial 50 ms settling interval. The owner’s
+option B supply, key layout and 20% cap stay in place. Operation below the LED supply
+minimum and the actual Tenstar battery-sense circuit remain unresolved.

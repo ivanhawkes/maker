@@ -61,16 +61,15 @@ from several makers and batches. None is verified on the boards bought, and the 
   nice!nanos.** This firmware switches VCC off (P0.13 low) whenever the lighting is off, which
   is exactly the state the 700 µA report is about. At 700 µA more, a 400 mAh cell lasts under
   3 weeks and the 8 week target fails; at 60 µA more it is about 15 weeks and passes; at 4 µA
-  the budget stands. So the sleep and VCC-off currents decide whether the board passes. If only
-  the VCC-off state is bad, P0.13 can be taken out of the shield's power control, since
-  nothing on these PCBs uses the VCC pin.
+  the budget stands. So the sleep and VCC-off currents decide whether the board passes. On rev. 0.2, VCC powers U2 pin 1. Any change to P0.13 control requires
+  rechecking isolation and sleep current.
 - **Column C4 is on P0.24** (pad 8). A battery divider on that pin, if fitted, would load the
   column and draw from the cell all the time (test 4).
 - **The sunk USB socket** stands below the board as well as above it. The PCBs are notched
   under the plug, not under the socket's body, and on the right half the controller is fitted
   face down: the heights need measuring against the sockets' gap (test 7).
 - **Battery level reports** may read wrong while USB is in. Not a fault of the keyboard.
-- **No change is made to the boards, the firmware or the cases.** The pin table keeps
+- The pin table keeps
   "nice!nano v2", which is what ZMK builds this board as.
 
 ## Tests To Pass
@@ -84,8 +83,9 @@ Tests 1 and 2 come before any cell is connected to a board.
    with a protected cell on B+ and B−, the cell must never be taken above 4.25 V, and
    charging must stop at about 4.2 V. Note the charge current and which LED shows it.
 3. **Pins:** flash the left or right image and check every pad the keyboard uses does what
-   `pcb/pins.yaml` says (rows, columns, LED data on P0.11, LED enable on P0.31, P0.13
-   switching VCC).
+   `pcb/pins.yaml` says (rows, columns, LED data on P0.11, LED enable on P0.31, OE on P0.29 and
+   P0.13 switching VCC). Check that pad 16 follows GPIO supply voltage when enabled
+   and that USB insertion, reset and sleep cannot enable U2 unexpectedly.
 4. **P0.24:** resistance from pad 8 to RAW and to GND with the board unpowered: no divider.
 5. **Currents, from the cell, lighting off:** deep sleep; connected and idle; a key held; and
    idle with VCC switched off. **Pass: the average for the power budget's day is 253 µA or

@@ -18,11 +18,11 @@ CASE left  ok   plate and stripe do not overlap
 CASE left  ok   lid and plinth do not overlap
 CASE left  ok   lid and stripe do not overlap
 CASE left  ok   plinth and stripe do not overlap
-CASE left  ok   tray clears the board and its 135 parts
-CASE left  ok   plate clears the board and its 135 parts
-CASE left  ok   lid clears the board and its 135 parts
-CASE left  ok   plinth clears the board and its 135 parts
-CASE left  ok   stripe clears the board and its 135 parts
+CASE left  ok   tray clears the board and its 140 parts
+CASE left  ok   plate clears the board and its 140 parts
+CASE left  ok   lid clears the board and its 140 parts
+CASE left  ok   plinth clears the board and its 140 parts
+CASE left  ok   stripe clears the board and its 140 parts
 CASE left  ok   lid to nearest keycap 1.30 mm
 CASE left  ok   plate has 28 switch cutouts
 CASE right ok   tray: one valid solid, 100.2 cm3, 215.6 x 136.8 x 11.6 mm
@@ -45,11 +45,11 @@ CASE right ok   plate and stripe do not overlap
 CASE right ok   lid and plinth do not overlap
 CASE right ok   lid and stripe do not overlap
 CASE right ok   plinth and stripe do not overlap
-CASE right ok   tray clears the board and its 135 parts
-CASE right ok   plate clears the board and its 135 parts
-CASE right ok   lid clears the board and its 135 parts
-CASE right ok   plinth clears the board and its 135 parts
-CASE right ok   stripe clears the board and its 135 parts
+CASE right ok   tray clears the board and its 140 parts
+CASE right ok   plate clears the board and its 140 parts
+CASE right ok   lid clears the board and its 140 parts
+CASE right ok   plinth clears the board and its 140 parts
+CASE right ok   stripe clears the board and its 140 parts
 CASE right ok   lid to nearest keycap 1.30 mm
 CASE right ok   plate has 28 switch cutouts
 RETRO size: 215.6 x 136.8 mm in plan; rake 6 degrees; plate's top 15.0 mm above the desk at the near edge, 29.3 at the far edge; hood 36.3

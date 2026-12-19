@@ -4,3 +4,4 @@ Upstream: https://gitlab.com/kicad/libraries/kicad-packages3D
 Licence: see LICENSE.md (CC-BY-SA 4.0 with the KiCad library exception)
 Copied: 2026-11-23, unmodified. Only the files this project uses.
 KiCad 10 ships each model as <name>.stpZ, a zip of one STEP file; these are the STEP files inside.
+2026-12-19: added SOT-23-6.step from the same package for U2.

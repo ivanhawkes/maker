@@ -142,6 +142,7 @@ def extract_symbols(kicad_dir: Path) -> None:
             flat.append(item)
         out.append(flat)
     out.append(controller_symbol(pins))
+    out.append(translator_symbol())
     SYMBOLS.parent.mkdir(parents=True, exist_ok=True)
     SYMBOLS.write_text(dump(out) + "\n")
     (SYMBOLS.parent / "SOURCE.txt").write_text(
@@ -149,6 +150,7 @@ def extract_symbols(kicad_dir: Path) -> None:
         f"Stock symbols copied from KiCad's symbol libraries ({kicad_dir}):\n"
         + "".join(f"  {name}: {lib}.kicad_sym, {stock}\n" for name, (lib, stock) in STOCK.items())
         + f"  {CONTROLLER}: generated from pcb/pins.yaml (not a KiCad symbol)\n"
+        "  TXU0101: TI SCES940A, table 4-1, DBV (SOT-23-6)\n"
         "Licence: KiCad libraries, CC-BY-SA 4.0 with the KiCad exception (parts/footprints/kicad/LICENSE.md).\n")
     print(f"wrote {SYMBOLS.relative_to(ROOT)}: {len(out) - 4} symbols")
 
@@ -179,6 +181,27 @@ def controller_symbol(pins: dict) -> list:
              ("Description", "nice!nano v2 (nRF52840), Pro Micro footprint; pins from pcb/pins.yaml", (0, 0), True)]
     return ["symbol", Q(CONTROLLER), ["pin_names", ["offset", 1.016]], ["exclude_from_sim", "no"], ["in_bom", "yes"], ["on_board", "yes"],
             *[["property", Q(k), Q(v), ["at", x, y, 0], text_effects(hide=hide)] for k, v, (x, y), hide in props], unit]
+
+
+def translator_symbol() -> list:
+    """TI TXU0101, DBV, top view per SCES940A table 4-1."""
+    unit = ["symbol", Q("TXU0101_1_1"),
+            ["rectangle", ["start", -8.89, 7.62], ["end", 8.89, -7.62],
+             ["stroke", ["width", 0.254], ["type", "default"]], ["fill", ["type", "background"]]]]
+    for number, name, kind, left, y in (
+        (1, "VCCA", "power_in", True, 5.08), (2, "GND", "power_in", False, -5.08),
+        (3, "A", "input", True, 0), (4, "BY", "output", False, 0),
+        (5, "OE", "input", True, -5.08), (6, "VCCB", "power_in", False, 5.08),
+    ):
+        unit.append(["pin", kind, "line", ["at", -12.7 if left else 12.7, y, 0 if left else 180],
+                     ["length", 3.81], ["name", Q(name), text_effects(1.0)],
+                     ["number", Q(str(number)), text_effects(1.0)]])
+    return ["symbol", Q("TXU0101"), ["pin_names", ["offset", 1.016]], ["exclude_from_sim", "no"],
+            ["in_bom", "yes"], ["on_board", "yes"],
+            ["property", Q("Reference"), Q("U"), ["at", 0, 10.16, 0], text_effects()],
+            ["property", Q("Value"), Q("TXU0101"), ["at", 0, -10.16, 0], text_effects()],
+            ["property", Q("Datasheet"), Q("https://www.ti.com/lit/ds/symlink/txu0101.pdf"),
+             ["at", 0, 0, 0], text_effects(hide=True)], unit]
 
 
 def load_symbols() -> dict[str, dict]:
@@ -347,16 +370,18 @@ def draw(side: str) -> str:
         sheet.label(f"ROW_{name}", (30.48, y), 180, ("net", name))
         sheet.wire((30.48, y), *((x - 22.86, y) for x in col_x))
 
-    # The LEDs in the order the data passes through them, seven to a line, from R4 on the controller's pin.
-    sheet.text("LEDs, one under each key (LED1 is under SW1), in data order. R4 is in series from the controller.", 25.4, 172.72, 2.5)
+    sheet.text("LEDs in data order. U2 drives LED24 through R4. R6 holds DIN low when U2 is disabled.", 25.4, 172.72, 2.5)
     by_din = {c["nets"]["4"]: ref for ref, c in comps.items() if ref.startswith("LED")}
     chain, net = [], comps["R4"]["nets"]["2"]
     while net in by_din:
         chain.append(by_din[net])
         net = comps[chain[-1]]["nets"]["2"]
     put("R", "R4", 25.4, 191.77, **side_text, angles=wired)
-    sheet.label("LED_DATA", (25.4, 187.96), 90, ("net", "LED_DATA"))
+    sheet.label("LED_SHIFTED", (25.4, 187.96), 90, ("net", "LED_SHIFTED"))
     sheet.wire((25.4, 195.58), (45.72, 195.58))
+    put("R", "R6", 25.4, 203.2, **side_text, angles=wired)
+    sheet.wire((25.4, 195.58), (25.4, 199.39))
+    sheet.power("GND", 25.4, 207.01)
     for i, ref in enumerate(chain):
         x, y = round(53.34 + 48.26 * (i % 7), 4), round(195.58 + 38.1 * (i // 7), 4)
         put("SK6812MINI-E", ref, x, y, ref_at=(5.08, -8.89), value_at=(5.08, -6.35), justify="left", angles=wired)
@@ -427,6 +452,23 @@ def draw(side: str) -> str:
     sheet.flag(*at(162.56, 190.5))
     sheet.wire(at(134.62, 200.66), at(134.62, 213.36))
     sheet.power("GND", *at(134.62, 213.36))
+
+    sheet.text("LED data translator. Enable OE only after both rails settle. Disable before power-off.", x0, 276.86, 2.5)
+    put("TXU0101", "U2", *at(63.5, 302.26), ref_at=(0, -10.16), value_at=(0, 10.16),
+        angles=dict.fromkeys("256"))
+    sheet.power("VLED", *at(76.2, 297.18))
+    sheet.power("GND", *at(76.2, 307.34))
+    sheet.label("LED_OE", at(25.4, 307.34), 180, ("net", "LED_OE"))
+    sheet.wire(at(25.4, 307.34), at(35.56, 307.34), at(50.8, 307.34))
+    sheet.wire(at(35.56, 307.34), at(35.56, 312.42))
+    put("R", "R5", *at(35.56, 316.23), **side_text, angles=wired)
+    sheet.power("GND", *at(35.56, 320.04))
+    put("C", "C10", *at(109.22, 302.26), **side_text, angles=wired)
+    sheet.label("VCC_3V3_SW", at(109.22, 298.45), 90, ("net", "VCC_3V3_SW"))
+    sheet.power("GND", *at(109.22, 306.07))
+    put("C", "C11", *at(134.62, 302.26), **side_text, angles=wired)
+    sheet.power("VLED", *at(134.62, 298.45))
+    sheet.power("GND", *at(134.62, 306.07))
 
     # The bypass capacitors along the LEDs' supply: every capacitor from VLED to ground not drawn above.
     bypass = sorted((r for r, c in comps.items() if r not in done and c["nets"] == {"1": "VLED", "2": "GND"}), key=lambda r: int(r[1:]))

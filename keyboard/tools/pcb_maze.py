@@ -160,6 +160,11 @@ class Maze:
 
         # No via of this net beside one of its own holes: other nets' holes are kept off by their copper.
         near_hole = bytearray(w * h)
+        # A via on the same net as an SMD land passes copper clearance but
+        # can wick solder. Keep the drill and annulus off those lands too.
+        for snet, _, kind, shape in self.shapes:
+            if snet == name and kind == "rect":
+                self._stamp(near_hole, kind, shape, via[0] / 2 + MARGIN)
         for hnet, hx, hy, hr in self.holes:
             if hnet == name:
                 self._stamp(near_hole, "circle", (hx, hy, hr), via[1] / 2 + HOLE_GAP + MARGIN)

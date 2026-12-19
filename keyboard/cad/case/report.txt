@@ -8,9 +8,9 @@ CASE left  ok   lid fits the 256 mm bed
 CASE left  ok   tray and plate do not overlap
 CASE left  ok   tray and lid do not overlap
 CASE left  ok   plate and lid do not overlap
-CASE left  ok   tray clears the board and its 135 parts
-CASE left  ok   plate clears the board and its 135 parts
-CASE left  ok   lid clears the board and its 135 parts
+CASE left  ok   tray clears the board and its 140 parts
+CASE left  ok   plate clears the board and its 140 parts
+CASE left  ok   lid clears the board and its 140 parts
 CASE left  ok   lid to nearest keycap 1.30 mm
 CASE left  ok   plate has 28 switch cutouts
 CASE right ok   tray: one valid solid, 61.9 cm3, 203.7 x 124.8 x 11.6 mm
@@ -22,9 +22,9 @@ CASE right ok   lid fits the 256 mm bed
 CASE right ok   tray and plate do not overlap
 CASE right ok   tray and lid do not overlap
 CASE right ok   plate and lid do not overlap
-CASE right ok   tray clears the board and its 135 parts
-CASE right ok   plate clears the board and its 135 parts
-CASE right ok   lid clears the board and its 135 parts
+CASE right ok   tray clears the board and its 140 parts
+CASE right ok   plate clears the board and its 140 parts
+CASE right ok   lid clears the board and its 140 parts
 CASE right ok   lid to nearest keycap 1.30 mm
 CASE right ok   plate has 28 switch cutouts
 CASE size: 203.7 x 124.8 mm in plan; tray 11.6 high, 11.6 to the plate's top, 15.2 over the lid

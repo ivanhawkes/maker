@@ -2,12 +2,12 @@
 
 Run from keyboard/, after tools/scene_export.py has written the meshes:
 
-    blender -b --python tools/scene_build.py -- [--render] [--size 1080p|2k|4k] [--only kb1|retro] [--preview]
+    blender -b --python tools/scene_build.py -- [--render] [--size 1080p|2k|4k|both] [--only kb1|retro] [--preview]
                                                 [--colours NAME=BODY,ACCENT] [--camera TEXT]
 
-It writes cad/scenes/kb1.blend and cad/scenes/retro.blend. Each file has two scenes,
+It writes cad/scenes/kb1.blend and cad/scenes/retro.blend. Each file has three scenes,
 "assembled" (both halves on a desk) and "exploded" (the left half taken apart along its
-assembly axis), each with five cameras and its own lighting. The cameras are bound to
+assembly axis), each with five cameras, and "pcb" with a view of U2. The cameras are bound to
 timeline markers: frames 1 to 5 step through them. --render writes a still for each camera to
 cad/scenes/renders/<size>/ (1080p by default; 2k is 2560 x 1440, 4k is 3840 x 2160). --preview
 makes small quick ones in cad/scenes/build/ instead, for trying a change. --colours tries a
@@ -41,6 +41,8 @@ ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PREVIEW = "--preview" in ARGS
 SIZES = {"1080p": (1920, 1080), "2k": (2560, 1440), "4k": (3840, 2160)}
 SIZE = ARGS[ARGS.index("--size") + 1] if "--size" in ARGS else "1080p"
+RENDER_SIZES = ("1080p", "4k") if SIZE == "both" else (SIZE,)
+SIZE = RENDER_SIZES[-1]
 assert SIZE in SIZES, "--size is one of %s" % ", ".join(SIZES)
 TRIAL = ARGS[ARGS.index("--colours") + 1] if "--colours" in ARGS else None
 CAMERA = ARGS[ARGS.index("--camera") + 1] if "--camera" in ARGS else ""
@@ -101,6 +103,7 @@ if TRIAL:   # for judging colour: white lamps, a grey floor and no colour gradin
 # Cameras: name, direction the camera stands in (azimuth from the user's side, clockwise seen
 # from above; elevation), lens in mm, f-stop, what to frame, margin.
 CAMERAS = {
+    "pcb": [("1 TXU0101", -22, 56, 105, 16.0, "shifter", 0.06)],
     "assembled": [
         ("1 hero", -32, 26, 70, 8.0, "all", 0.05),
         ("2 above", 0, 89, 85, 11.0, "all", 0.05),
@@ -120,8 +123,8 @@ CAMERAS = {
 CREDITS = """Keycap models: KLP Lame by braindefender, https://github.com/braindefender/KLP-Lame-Keycaps,
 CC BY-SA 4.0. This scene and pictures rendered from it are therefore CC BY-SA 4.0 as well.
 Switch model: kiswitch, https://github.com/kiswitch/kiswitch (MIT / CC BY-SA 4.0).
-The board, controller, battery and screws are plain stand-ins of the right size, not models
-of the parts. Built by tools/scene_build.py; do not edit by hand, run it again.
+KiCad board export with selected KiCad library models (parts/3d/kicad/LICENSE.md).
+Controller, battery and screws are stand-ins. Built by tools/scene_build.py.
 """
 
 
@@ -204,6 +207,12 @@ def keys(side):
         return [(r["id"], r["row"], float(r["x_mm"]), float(r["y_mm"]), float(r["rotation_deg"])) for r in csv.DictReader(f)]
 
 
+def board_meshes(side, mats):
+    for name, mat in (("board", "board"), ("pads", "pads"), ("packages", "plastic"),
+                      ("ceramic", "ceramic"), ("leads", "steel")):
+        yield name, load("%s-%s" % (side, name), mats[mat])
+
+
 def half(kb, side, coll, mats, explode):
     """One half in the case's own coordinates, under an empty. explode: 0 assembled, 1 taken apart."""
     root = place(coll, "%s %s" % (kb, side), None)
@@ -218,7 +227,8 @@ def half(kb, side, coll, mats, explode):
     for n in parts:
         mat = mats["plate"] if n == "plate" else mats["accent"] if n == "stripe" else mats["case"]
         put(n, n, load("%s-%s-%s" % (kb, side, n), mat, smooth=None if n in ("tray", "plinth") else 25))
-    put("board", "board", load("%s-board" % side, mats["board"]))
+    for name, data in board_meshes(side, mats):
+        put("board", name, data)
 
     c = MAN[side]["cell"]
     put("cell", "cell", solid("%s cell" % side, mats["cell"], lambda bm: add_box(bm, c), bevel=1.2))
@@ -371,6 +381,8 @@ def build(kb):
         "case": material("case", *look["case"], bump=0.08), "plate": material("plate", *look["plate"], bump=0.08),
         "accent": material("accent", *look["accent"], bump=0.08), "caps": material("keycaps", *look["caps"], bump=0.03),
         "board": material("board", (0.015, 0.11, 0.04), 0.7, **{"Specular IOR Level": 0.25}),
+        "pads": material("plated pads", (0.65, 0.54, 0.31), 0.38, 0.85),
+        "ceramic": material("ceramic", (0.36, 0.18, 0.09), 0.43),
         "controller": material("controller", (0.02, 0.02, 0.025), 0.35),
         "plastic": material("black plastic", (0.02, 0.02, 0.02), 0.5),
         "steel": material("steel", (0.60, 0.60, 0.62), 0.32, 1.0),
@@ -386,7 +398,7 @@ def build(kb):
     text.use_fake_user = True
 
     scenes = {}
-    for name in ("assembled", "exploded"):
+    for name in ("assembled", "exploded", "pcb"):
         scene = bpy.context.scene if name == "assembled" else bpy.data.scenes.new(name)
         scene.name = name
         scenes[name] = scene
@@ -402,6 +414,14 @@ def build(kb):
                     groups.setdefault(g, []).extend(obs)
                 if side == "left":
                     detail = made["lid"] + [o for o in made["caps"] if o.name.split()[-1][0] == "T"]
+        elif name == "pcb":
+            side = "left" if kb == "kb1" else "right"
+            root = place(coll, side + " underside", None, at=(0, 0, 1))
+            root.rotation_euler.y = math.pi
+            groups["board"] = [place(coll, side + " " + n, data, root) for n, data in board_meshes(side, mats)]
+            x, y = MAN[side]["shifter"]
+            focus = [Vector((-x + dx, y + dy, z)) * MM
+                     for dx in (-5, 5) for dy in (-8, 8) for z in (2.6, 4.2)]
         else:
             root, made = half(kb, "left", coll, mats, 1)
             stand(kb, "left", coll, root).location.z += -LIFT["plinth" if kb == "retro" else "screws"] * MM + 0.012
@@ -420,7 +440,11 @@ def build(kb):
             data.lens, data.dof.aperture_fstop = lens, fstop
             cam = bpy.data.objects.new("%s %s" % (name, cname), data)
             coll.objects.link(cam)
-            aim(scene, cam, corners(detail) if what == "detail" else pts, az, el, margin)
+            target = focus if what == "shifter" else corners(detail) if what == "detail" else pts
+            aim(scene, cam, target, az, el, margin)
+            if what == "shifter":
+                data.clip_start = 0.001
+                data.dof.use_dof = False
             print("SCENE %s %s: camera %s at %.2f m" % (kb, name, cname, cam.data.dof.focus_distance), flush=True)
             scene.timeline_markers.new(cname, frame=i + 1).camera = cam
         scene.frame_start, scene.frame_end = 1, len(CAMERAS[name])
@@ -433,8 +457,6 @@ def build(kb):
     print("SCENE %s: %s, %d objects, %d meshes, device %s" % (kb, path, len(bpy.data.objects), len(bpy.data.meshes),
                                                              scenes["assembled"].cycles.device), flush=True)
     if "--render" in ARGS:
-        folder = os.path.abspath(BUILD + "/colours" if TRIAL else BUILD + "/preview" if PREVIEW else "%s/renders/%s" % (OUT, SIZE))
-        os.makedirs(folder, exist_ok=True)
         for name, scene in scenes.items():
             if bpy.context.window:
                 bpy.context.window.scene = scene   # markers only switch the camera in the window's scene
@@ -443,9 +465,14 @@ def build(kb):
                     continue
                 scene.frame_set(marker.frame)   # the marker at this frame puts its camera in charge
                 scene.camera = marker.camera
-                scene.render.filepath = "%s/%s-%s-%s.png" % (folder, TRIAL or kb, name, marker.name.replace(" ", "-"))
-                bpy.ops.render.render(write_still=True, scene=scene.name)
-                print("SCENE rendered", scene.render.filepath, flush=True)
+                for size in RENDER_SIZES if not PREVIEW else (SIZE,):
+                    folder = os.path.abspath(BUILD + "/colours" if TRIAL else BUILD + "/preview" if PREVIEW else "%s/renders/%s" % (OUT, size))
+                    os.makedirs(folder, exist_ok=True)
+                    if not PREVIEW:
+                        scene.render.resolution_x, scene.render.resolution_y = SIZES[size]
+                    scene.render.filepath = "%s/%s-%s-%s.png" % (folder, TRIAL or kb, name, marker.name.replace(" ", "-"))
+                    bpy.ops.render.render(write_still=True, scene=scene.name)
+                    print("SCENE rendered", scene.render.filepath, flush=True)
 
 
 for kb in ("kb1", "retro"):

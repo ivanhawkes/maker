@@ -1,6 +1,10 @@
 # PCB Routing: Method And Findings
 
-Status: 2026-11-23. Both boards are fully routed by script, with no autorouter: 0 unconnected
+**Rev. 0.2, 2026-12-19.** See the [two-layer layout](pcb.md#v5-two-layers-2026-12-16)
+and [current check results](pcb.md#rev-02-led-data-translator). The November trials
+and verification figures below describe the earlier four-layer board.
+
+Original status, 2026-11-23. Both boards are fully routed by script, with no autorouter: 0 unconnected
 items, 0 DRC errors, and the same tracks on every run. This document records how that was
 reached, how the routing works, and what was learned, so the work can be repeated or changed.
 The board design itself (parts, nets, rules, decisions) is in [pcb.md](pcb.md).
@@ -155,10 +159,12 @@ x = −4.1.
 The F.Cu runs use a corridor about 1 mm wide to the right of the column track: x = 4.85 past the
 next key's pin 2 pad, then x = 3.05 between the column track and the peg hole.
 
-**LED data.** F.Cu from pad 10 to plan x = ±41.0, down to y = −24.5, to a via at C5R4's
-(−4.1, −8.3); B.Cu into its DIN. R4, the series resistor, stands upright on the bottom side at
-plan (±44.0, −8.0): the F.Cu run drops through a via to R4's upper pad and resumes from a via at
-its lower pad.
+**LED data, rev. 0.2.** U2 sits at (±45.8, −14.0) mm on B.Cu. The footprint has
+the same orientation on both boards. The route from U1.10 terminates at U2.3.
+U2.4 runs 2.7 mm to R4 without a via, then LED_DIN joins R6 to LED24.4.
+U2.2 has a short 0.5 mm track to a ground via before the grid router starts.
+Without that escape, other routes blocked the right-hand ground connection.
+C10 and C11 face their respective supply pins.
 
 **Thumb column.** An F.Cu trunk through (2.54, 7.6) of each thumb, with a drop to each pin 2.
 A straight pin-to-pin track would pass 0.17 mm from the next thumb's pin 1.
@@ -198,17 +204,15 @@ is `pcb/pins.yaml`; the ZMK shield must be generated from it.
 
 ## The Grid Router
 
-`tools/pcb_maze.py`, for what has no regular shape: BAT_IN, RAW, RST, LED_EN, LED_GATE,
-LED_GATE_DRV, and the thumb column's run from its trunk to pad 21.
+`tools/pcb_maze.py` routes the irregular links after the per-key templates.
+For rev. 0.2 it uses a 0.1 mm grid over x = 20 to 86 mm (mirrored on the right)
+and y = −52 to 40 mm, two layers and eight directions.
 
-- A* on a 0.1 mm grid over the controller side of the board (plan x 36 to 86, mirrored on the
-  right; y −52 to 40), two layers, 8 directions, vias at a cost of 60 cells.
-- Obstacles come from the board as it stands: pads (as bounding boxes), tracks, vias, holes,
-  rule areas that forbid tracks (as bounding boxes) and the outline. Each is grown by the net's clearance, half
-  its track width and a 0.08 mm grid margin; items of the same net are not obstacles.
-- Deterministic: a fixed net order (COL_T, RST, LED_EN, BAT_IN, RAW, LED_GATE, LED_GATE_DRV;
-  longest first)
-  and fixed tie-breaking. Power nets use the 0.5 mm track and 0.8/0.4 mm via.
+- Obstacles include pads, tracks, vias, holes, no-track areas and the outline. The
+  margins allow for copper clearance, half the track width and a 0.08 mm grid margin.
+  The router keeps via annuli away from same-net SMD lands to limit solder wicking.
+- The fixed order is COL_T, LED_SHIFTED, LED_DIN, LED_DATA, VLED, GND, LED_OE,
+  VCC_3V3_SW, RST, LED_EN, BAT_IN, VBAT, LED_GATE and LED_GATE_DRV.
 - No rip-up and no push and shove. The order matters: with the power nets first, the right
   half's thumb column could not reach its pad.
 - It stops with an error naming the net if it finds no route.

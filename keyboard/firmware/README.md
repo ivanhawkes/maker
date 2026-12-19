@@ -2,13 +2,13 @@
 
 ZMK configuration for the three parts: the left half, the right half and the desk dongle.
 
-**Status (2026-11-24): all four images compile, the halves with the lighting fade. Nothing has been flashed or run on hardware.**
+**Rev. 0.2, 2026-12-19.** All four images compile. The halves control the LED switch and TXU0101. Nothing has been flashed or tested on hardware.
 Consult the owner before flashing a board ([architecture](../docs/architecture.md)).
 
 | Part | Role | Shield | Image size (flash) |
 | --- | --- | --- | --- |
-| Left half | Split peripheral: scans its keys, drives its LEDs | `split56_left` | 198 068 B, 24 % |
-| Right half | Split peripheral | `split56_right` | 198 068 B, 24 % |
+| Left half | Split peripheral: scans its keys, drives its LEDs | `split56_left` | 197 656 B, 24 % |
+| Right half | Split peripheral | `split56_right` | 197 656 B, 24 % |
 | Dongle | Split central: keymap, USB keyboard, display | `split56_dongle dongle_display` | 355 936 B, 44 % |
 | Any | Clears bonds and saved settings | `settings_reset` (ZMK's own) | 51 372 B, 6 % |
 
@@ -84,8 +84,21 @@ because `west zephyr-export` would write to the home directory.
 python tools/zmk_generate.py --check         # the shield matches pins.yaml and the layout
 python tools/zmk_generate.py --check-build   # what the builds resolved, against pins.yaml
 python tools/pcb_review.py                   # KiCad's Python: board nets against the firmware matrix
+python3 firmware/tests/test_led_power.py     # strip driver with simulated GPIO, SPI and time
 cc -o /tmp/fade_test firmware/src/led_strip_fade_test.c && /tmp/fade_test   # the fade's arithmetic
 ```
+
+**2026-12-19.** The four builds above passed with the pinned ZMK, Zephyr 4.1.0,
+Arm GCC 15.3.1, west 1.5.0 and CMake 4.4.4. In a read-only home environment set
+`export CCACHE_DIR="$PWD/.ccache"` in `firmware/workspace` before building. For an
+existing build use `cmake --build build/left -j 6` and likewise for the other targets.
+The linker warned about a load segment with RWX permissions. No image was flashed.
+The generated shield and build checks passed, including P0.13, P0.29, P0.31, P0.11,
+the SPI format, startup and reset intervals and absence of competing power control.
+The native fade and power tests passed with Clang 21.1.8. The latter runs the actual
+driver against stand-ins. It checks ordering, cancellation, remote enable during idle,
+wake, transient and sustained black, failed transfers, failed supply enable and timer wrap.
+It cannot establish board voltages, waveform timing or sleep current.
 
 Results on 2026-11-23 (compile-time checks only):
 
@@ -127,13 +140,12 @@ the fade driver, and compiled; **not observed on hardware.**
   `config/split56.conf` is merged after the shield's settings and can override them (tried: a
   cap of 30 there was built in). The fade driver now stops the build if the cap is above 20
   (tried: it does), and `--check-build` checks the built value.
-- **Off by default; lit while typing.** Lighting starts off. Once switched on, a half is lit at
+- **Off by default; lit while typing.** The default RGB setting is off. Once switched on, a half is lit at
   full for 60 s after the last key press **on that half**, then fades to black over 5 s
-  (owner, 2026-11-24). At 65 s ZMK calls the half idle and switches the lighting and the LED
-  supply off (within a second: ZMK looks once a second). The next key press on that half
+  (owner, 2026-11-24). At 65 s ZMK calls the half idle and requests lighting and supply
+  shutdown (it checks once a second). The next key press on that half
   brings it back.
-- **Fade in over 50 ms** (owner, 2026-11-24), whenever the lighting comes on: after idle, or
-  with its key. A key pressed during the fade-out brings the level back up at the same rate,
+- **Fade in over 50 ms** (owner, 2026-11-24) after the separate supply settling interval. A key pressed during the fade-out brings the level back up at the same rate,
   starting with ZMK's next frame, at most 50 ms later.
 - **How.** ZMK has no fade. `src/led_strip_fade.c` is a led strip driver that ZMK is given in
   place of the LED chain (`zmk,underglow` in the shield). It passes every frame on, dimmed by
@@ -148,24 +160,37 @@ the fade driver, and compiled; **not observed on hardware.**
   `src/led_strip_fade_level.h`.
 - **Each half on its own.** ZMK does not share activity between the halves, so the idle half
   fades out while the other is still typing.
-- **Switching the lighting on from the other half while this one is idle** leaves this one
-  black with its LED supply on (about 28 mA) until a key is pressed on it or it sleeps. Stock
-  ZMK would light it at full there instead.
+- A remote RGB enable while this half has been idle for at least 65 s leaves its rails off.
+  A local key restarts the lighting when enabled.
 - **On and off keys, not a toggle** (see the keymap): each part keeps its own state.
 - **The dongle carries a one-LED dummy strip**, with no fade. ZMK relays a lighting key to the
   halves only if the lighting behaviour exists on the central. The dummy's data pin is P0.11,
   unconnected. Its display blanks after 60 s.
-- **The LED supply is on at start-up for a moment.** ZMK's external-power driver switches on
-  when it starts, then applies the saved state. On the very first start nothing is saved, so the
-  supply (with dark LEDs, about 28 mA) stays on until the half first goes idle, 65 s.
-- **Data against the supply.** When lighting goes off ZMK switches the supply off and then
-  sends one all-off frame. C2 on the board holds the supply up for about 0.1 s (estimate), so
-  the frame arrives while the LEDs are powered; R4 limits the current if it does not. The fade
-  driver sends nothing of its own once ZMK has the lighting off. Whether the data pin then
-  rests low is **to check with a scope**.
-- ZMK repeats the frame every 50 ms while lighting is on, so data sent during the soft start
-  is simply sent again; no start-up delay is needed. The fade-in's first frames fall in the
-  soft start too: on hardware the LEDs may light a little later than 50 ms.
+
+### LED Power Sequencing
+
+The rev. 0.1 external-power driver could enable the rails before settings loaded and
+cut them before the queued final frame. The [rev. 0.2 shield](boards/shields/split56/split56_half.dtsi)
+disables generic external power on the halves. The [strip driver](src/led_strip_fade.c)
+owns the three control pins. Use these images with the [rev. 0.2 circuit](../docs/pcb.md#rev-02-led-data-translator).
+
+1. **Boot and idle.** Configure OE, LED_EN and switched VCC inactive, in that order.
+   R5 and R2 hold both enables low while the processor pins float. R6 holds LED24 DIN low.
+2. **Start.** On a lit frame with RGB enabled and the half active, raise P0.13 for
+   VCCA and P0.31 for VLED. Keep OE low for at least 50 ms without blocking the work
+   queue. Recheck the requested state, then raise P0.29 and start the fade with black.
+   The delay is provisional. Confirm both supplies on a scope before relying on it.
+3. **Stop.** Cancel pending updates. If already driving, finish a synchronous black frame
+   and its reset interval, lower OE, then LED_EN and finally P0.13. A stop during startup
+   skips the frame. A failed transfer also triggers shutdown. A brief black interval
+   in the breathing effect keeps the rails up. Continuous black removes power after
+   750 ms from the last coloured frame. Manual off and idle bypass that delay.
+
+At 4 MHz SPI, each byte represents one 2 µs symbol (500 kbit/s). Zero (`0x40`) and
+one (`0x70`) have nominal high times of 0.25 and 0.75 µs. The configured reset is
+100 µs. These values satisfy the timing table in [Opsco §12](../parts/datasheets/SK6812MINI-E_Opsco_rev02.pdf)
+on paper. Measure at LED24 after U2, R4 and R6. This firmware has no validated
+3.7 V low-voltage LED cutoff. See the [bring-up checks](../docs/verification.md#rgb-power-and-data).
 
 ## Not Verified
 

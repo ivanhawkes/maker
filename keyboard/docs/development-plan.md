@@ -1,6 +1,11 @@
 # Development Plan
 
-This is a handoff for future work, not a claim that implementation has started. Before each phase, confirm the applicable open decisions in [decisions.md](decisions.md). Record findings, assumptions, files, tool versions, and results as work progresses.
+**Rev. 0.2 handoff, 2026-12-19.** Both boards, schematics, firmware, case variants and
+reference renders have been regenerated. See the [digital results](verification.md#digital-results-so-far)
+and [supplier comparison](pcb.md#provisional-parts-list-2026-11-23). The dated entries
+below trace earlier work. Before committing to an RGB build, complete the
+[power and data checks](verification.md#rgb-power-and-data) and resolve the LED
+supply limit under load. Review the [open decisions](decisions.md) before ordering.
 
 ## 1. Establish The Baseline
 

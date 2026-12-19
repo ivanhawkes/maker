@@ -72,15 +72,13 @@ thumb_rows:      # which row each thumb key uses
   T2: R3
   T3: R4
 
-# LED data: an unrestricted pin (about 800 kHz). Pad 10, at the thumb end of the inner row,
-# since the chain now starts at C5R4 (2026-11-23; was pad 1). On the board it passes through R4
-# (470R) to the first LED. Firmware: hold it low whenever led_power_enable is low.
-led_data: 10     # D7  P0.11
-# LED supply enable (option B load switch), active high, pulled down on the board. A static
-# level, so a low-frequency pin is fine. Firmware: ZMK's ext-power control GPIO (to verify).
-led_power_enable: 17   # D21 P0.31
+# U2 translates P0.11 to the switched LED rail. The strip driver owns both enables
+# and the module's VCC switch (P0.13). OE stays low during turn-on and turn-off.
+led_data: 10            # D7  P0.11, SPI3 MOSI -> U2 A
+led_power_enable: 17    # D21 P0.31, high turns on Q2 and Q1
+led_output_enable: 18   # D20 P0.29, high enables U2 BY
 power:
   gnd: [3, 4, 14]
   rst: 15
-  vcc: 16        # not used on the PCB: no net
+  vcc: 16        # switched 3.3 V for U2 VCCA
   raw: 13

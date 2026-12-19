@@ -1,6 +1,11 @@
 # PCB Design Brief
 
-Status: design started 2026-11-23. **Rev. 0.1 (two layers, 2026-12-16): both boards fully routed by script, DRC clean; JLCPCB chosen.**
+**Rev. 0.2, 2026-12-19.** Both two-layer boards now include a
+[TXU0101 translator](#rev-02-led-data-translator) and independently sequenced output enable.
+KiCad found no routing or electrical errors. Physical testing is still required, particularly
+the Tenstar VCC output, shutdown leakage, peak switch current and the 3.7 V minimum at
+the LEDs. See [verification](verification.md#rgb-power-and-data).
+
 Generate and route with `python tools/pcb_generate.py` (no autorouter; about 35 s); the boards
 are written to `pcb/left/left.kicad_pcb` and `pcb/right/right.kicad_pcb`. The
 [fabrication files](#fabrication-outputs-2026-11-24) are generated and checked on the computer;
@@ -28,7 +33,7 @@ and checked. Decisions are marked **Decided**; everything else is a proposal unt
   parts on its underside clear the board on low-profile sockets.
 - **Decided (2026-11-23):** routing is scripted and deterministic, not auto-routed
   ([v3](#v3-scripted-routing-2026-11-23)).
-- **Decided (2026-11-23):** parts from Mouser (default) or DigiKey, except what neither sells
+- **Updated 2026-12-19.** Check LCSC first for consolidated orders, then Mouser and DigiKey
   (see [provisional parts list](#provisional-parts-list-2026-11-23)).
 - **Decided:** two separate PCBs, one per half, mirrored and generated from
   [`layout/layout.yaml`](../layout/layout.yaml). Not one reversible PCB.
@@ -61,7 +66,7 @@ and checked. Decisions are marked **Decided**; everything else is a proposal unt
 From the nRF52840 Product Specification aQFN73 table ("Low frequency I/O is a signal with a
 frequency up to 10 kHz") and ZMK's Pro Micro pin map:
 
-| Pro Micro pin | Pad | GPIO | Restriction | Use (v3, `pcb/pins.yaml`) |
+| Pro Micro pin | Pad | GPIO | Restriction | Use (rev. 0.2, `pcb/pins.yaml`) |
 | --- | --- | --- | --- | --- |
 | D1 | 1 | P0.06 | — | Row R1 |
 | D0 | 2 | P0.08 | — | Column C2 |
@@ -70,11 +75,11 @@ frequency up to 10 kHz") and ZMK's Pro Micro pin map:
 | D4 | 7 | P0.22 | — | Row R2 |
 | D5 | 8 | P0.24 | — | Column C4 |
 | D6 | 9 | P1.00 | — | Column C3 |
-| D7 | 10 | P0.11 | — | **LED data** (about 800 kHz needs an unrestricted pin) |
+| D7 | 10 | P0.11 | — | **LED data** (4 MHz SPI, 500 kbit/s LED symbols, unrestricted pin) |
 | D8 | 11 | P1.04 | ≤ 10 kHz | Column C5 |
 | D9 | 12 | P1.06 | ≤ 10 kHz | Row R3 |
 | D21/A3 | 17 | P0.31 | ≤ 10 kHz | LED supply enable (static level) |
-| D20/A2 | 18 | P0.29 | ≤ 10 kHz | Spare |
+| D20/A2 | 18 | P0.29 | ≤ 10 kHz | LED_OE, active-high TXU0101 output enable |
 | D19/A1 | 19 | P0.02 | ≤ 10 kHz | Spare |
 | D18/A0 | 20 | P1.15 | ≤ 10 kHz | Spare |
 | D15 | 21 | P1.13 | ≤ 10 kHz | Thumb column T |
@@ -84,7 +89,7 @@ frequency up to 10 kHz") and ZMK's Pro Micro pin map:
 
 The inner pads (1–12) are assigned top to bottom in the order the scripted tracks arrive beside
 the controller, so no fan-in crosses another. `pcb/pins.yaml` is the single source: the PCB
-generator reads it, and the ZMK shield will, so CAD, PCB and firmware cannot diverge.
+and ZMK generators both read it. Check the built pins with `tools/zmk_generate.py --check-build`.
 
 ### Power
 
@@ -123,7 +128,7 @@ LiPo (protected cell) ── JST-PH ── slide switch ── nice!nano RAW (= 
 ### Optional LEDs
 
 - **Footprint:** a reverse-mount SK6812MINI-E position under each switch, daisy-chained, with
-  data from D1/P0.06. KiCad's stock `LED_SK6812MINI-E_3.2x2.8mm_P1.5mm_ReverseMount` with its
+  data from D7/P0.11 through U2 and R4 to LED24. KiCad's stock `LED_SK6812MINI-E_3.2x2.8mm_P1.5mm_ReverseMount` with its
   pads moved 0.06 mm outward (`LED_PAD_SHIFT`): stock, they sit 0.247 mm from the cut-out,
   under the 0.3 mm copper-to-edge rule. The cut-out (3.4 × 3.0 mm) cannot shrink: the body is
   3.2 × 2.8 mm ±0.1 mm (Opsco datasheet Rev. 02, p. 4). The leads, 5.88 mm tip to tip, still
@@ -133,36 +138,155 @@ LiPo (protected cell) ── JST-PH ── slide switch ── nice!nano RAW (= 
   high-side switch, off unless the firmware turns it on:
 
   ```text
-  VBAT ─┬──────┬────── Q1 source      Q1 DMG2305UX (P-MOSFET, SOT-23)
-        R1     C2      Q1 drain ──┬── VLED ── LED VDD pins
-        100k   1 µF               C1 10 µF ── GND
-  LED_GATE ────┴────── Q1 gate
-        R3 10k
-  LED_GATE_DRV ─────── Q2 drain     Q2 BSS138 (N-MOSFET, SOT-23), source to GND
+  VBAT ── Q1 source (DMG2305UX) drain ── VLED ── LED VDD pins
+  VLED ── C1 10 µF and C3–C9 100 nF each in parallel ── GND
+  VBAT ──┬── R1 100k ──┬── Q1 gate
+         └── C2 1 µF ──┤
+                       └── R3 10k ── Q2 drain (BSS138) source ── GND
   LED_EN (pad 17, P0.31) ── Q2 gate, R2 100k to GND
-  LED_DATA (pad 10, P0.11) ── R4 470 Ω ── LED_DIN ── first LED
+  VCC_3V3_SW (pad 16) ── U2 VCCA, C10 100 nF to GND
+  VLED ── U2 VCCB, C11 100 nF to GND
+  LED_OE (pad 18, P0.29) ── U2 OE, R5 100k to GND
+  LED_DATA (pad 10, P0.11) ── U2 A → BY ── R4 470 Ω ── LED24 DIN (pin 4)
+                                                       └── R6 10k to GND
   ```
 
   R3 and C2 are the soft start and R4 the data resistor, added after the
-  [electrical review](#applied-2026-11-23). R3 and R4 are in series: each needs its resistor or
-  a 0 Ω link, or the LEDs stay off. C2 may be left off. C3 to C9, 100 nF each from VLED to
-  ground along the LEDs' supply, came with the two-layer board
-  ([rev. 0.1](#rev-01-bypass-capacitors-and-marks-2026-12-16)).
+  [electrical review](#applied-2026-11-23). Leaving R3 open breaks the gate drive.
+  Leaving R4 open breaks the data path while the LEDs can still draw power.
 
   Q2 is needed because a 3.3 V GPIO cannot turn the P-MOSFET fully off when its source is at
-  4.2 V. R2 keeps the LEDs off while the controller is off or resetting. Passives are 1206
+  4.2 V. R2 pulls Q2's gate low while P0.31 floats. Passives are 1206
   (owner's preferred size), with hand-solder pads.
-- **Datasheet values (Rev. 02):** supply 3.7–5.5 V; DIN high at 0.7 × VDD or more (2.94 V at
-  4.2 V; the controller drives 3.3 V); about 1 mA each when dark, so about 28 mA per half,
-  hence the hardware switch; 12 mA per colour channel. Below 3.7 V of battery the LEDs are out
-  of specification: colours may shift or fail. A brightness cap in firmware is required.
+- **Current estimates** use 1 mA per dark, powered LED and 12 mA per colour channel.
+  That gives about 28 mA per half when black and 0.23 A average at 20 % white.
 - **VLED width:** a 0.5 mm trunk and 0.25 mm branches since 2026-12-16
   ([v5](#v5-two-layers-2026-12-16)); 0.5 mm does not fit between the LED pads.
-- **To check on the bench:** DIN at a full battery (4.2 V), and the controller staying up when
-  Q1 switches C1 and the LEDs on (inrush).
-- **Firmware (to verify):** ZMK's external-power control on P0.31 instead of the board's
-  P0.13 VCC switch.
+- **Firmware** controls P0.13 (U2 logic supply), P0.31 (Q2) and P0.29 (U2 OE)
+  [in sequence](../firmware/README.md#led-power-sequencing). Older images leave OE
+  pulled low and cannot drive the rev. 0.2 chain.
+- **Without RGB**, omit LED1–28, Q1, Q2, U2, R1–6 and C1–11 together. U1 and the
+  key matrix do not depend on them. Leave lighting disabled in firmware.
 - **Requirement:** the PCB must work with the LEDs and their supply parts left unfitted.
+
+### RGB Power And Data Review (2026-12-19)
+
+**Rev. 0.1 at `ff4c59a`, both halves.** This was a netlist, datasheet and firmware review
+with hand calculations. There was no circuit simulation or physical testing.
+
+**Power switch.** With LED_EN high, Q2 sinks current through R3 and pulls Q1's gate down.
+With Q2 approximated as a closed switch, Q1's steady gate-to-source voltage is
+`−VBAT × 100 / (100 + 10)`, about −2.73 to −3.82 V over the assumed 3.0–4.2 V range.
+Q1 has a specified on-resistance of at most 100 mΩ at −2.5 V under the datasheet test
+conditions. When LED_EN goes low, R1 pulls the gate back to VBAT. Q1's body diode blocks
+current from VBAT to VLED in this orientation. [Q1 datasheet, pp. 1–2](../parts/datasheets/Diodes_DMG2305UX_P-channel_MOSFET_SOT-23.pdf)
+and [Q2 datasheet, pp. 1–2](../parts/datasheets/onsemi_BSS138_N-channel_MOSFET_SOT-23.pdf).
+
+With C2 fitted, the nominal gate time constants are `(100 kΩ ∥ 10 kΩ) × 1 µF ≈ 9.1 ms`
+on enable and `100 kΩ × 1 µF = 100 ms` on disable. C2 is across Q1's gate and source.
+The voltage at the LEDs depends on Q1's conduction, the load and the nominal 10.7 µF
+on VLED. There is no dedicated output discharge path. Neither the peak inrush nor the
+time VLED stays valid after disable follows directly from the gate time constants.
+
+**Limits found in rev. 0.1**
+
+| Issue | Evidence and consequence |
+| --- | --- |
+| Power through DIN | P0.11 reaches LED24 through R4 even with Q1 off. Opsco limits DIN to VDD + 0.5 V, just 0.5 V at zero VLED. R4 limits current but provides no isolation or level translation. A high pulse can feed the unpowered chain during startup or shutdown. The rev. 0.1 firmware permitted both cases. |
+| Logic high | Opsco gives VIH = 0.7 × VDD at a 5 V test point. Extrapolating to 4.2 V gives 2.94 V. With an assumed 3.30 V GPIO supply, Nordic's minimum high at 0.5 mA standard drive is 2.90 V. A lightly loaded pin may drive higher. These figures establish neither a guaranteed margin nor a measured failure on the Tenstar. |
+| LED supply | Opsco lists 3.7–5.5 V at the LED. VBAT falls below that range during discharge. Even at 3.7 V at the cell, losses in the switch, Q1 and copper can put a loaded LED below 3.7 V. Data translation alone cannot extend the supply range. |
+| Current | The 20 % firmware cap limits average brightness. PWM peaks and turn-on inrush still need checking against the PCM12's 0.3 A contact rating and the chosen cell and wiring limits. |
+
+Sources include [Opsco Rev. 02, §§8, 10 and 12](../parts/datasheets/SK6812MINI-E_Opsco_rev02.pdf),
+[Nordic v1.11, §6.9.3.1](../parts/datasheets/Nordic_nRF52840_Product_Specification_v1.11.pdf)
+and the [C&K PCM series specifications](../parts/datasheets/CK_PCM_series_slide_switch_PCM12.pdf).
+
+**Actions from the review**
+
+- Rev. 0.2 keeps Q1 and Q2, adds the [data translator](#rev-02-led-data-translator)
+  and [sequences data and power](../firmware/README.md#led-power-sequencing).
+- For option B, inhibit RGB before the lowest loaded LED supply drops below 3.7 V.
+  This reduces lighting time and requires reliable voltage sensing, margin for sag and
+  hysteresis. The [Tenstar battery reading](controller.md#what-it-changes-in-this-design)
+  needs verification. If lighting must work throughout discharge, consider a switched
+  regulated 5 V supply with true shutdown and data translation. This costs board area and
+  conversion losses. Recheck battery and switch current at low cell voltage.
+
+**Checks run** with KiCad CLI 10.0.8 and Python 3.14.10 from the `keyboard/` directory
+
+```sh
+for side in left right; do
+  kicad-cli sch erc -o "/tmp/keyboard-review-$side.erc" "pcb/$side/$side.kicad_sch"
+  kicad-cli sch export netlist -o "/tmp/keyboard-review-$side.net" "pcb/$side/$side.kicad_sch"
+done
+python3 tools/zmk_generate.py --check
+```
+
+ERC reported zero errors and warnings on each half. The generated shield was current.
+Using the parser in `tools/sch_generate.py`, the review followed R4 to LED24, then each
+DOUT to the next DIN through all 28 LEDs, ending at LED28. All shared VLED and ground
+connections, gate components and controller pins matched between halves. SW_PWR1 uses
+common pin 2 for BAT_IN and opposite throws for VBAT (left 1, right 3).
+The [bench checks](verification.md#rgb-power-and-data) remain open.
+
+### Rev. 0.2 LED Data Translator
+
+**TI TXU0101DBVR**, one per half, in the hand-solderable SOT-23-6 package.
+[Mouser 595-TXU0101DBVR](https://www.mouser.com/en/ProductDetail/Texas-Instruments/TXU0101DBVR?qs=IPgv5n7u5QaPPuDmRaldJw%3D%3D)
+lists cut tape in single units. The new parts per half are U2, R5, R6, C10 and C11.
+R4 moves to the output side of U2. All five additions are on the underside.
+
+The single push-pull channel drives DIN at the LED supply level. Both supplies support
+1.1–5.5 V. Pulling OE low puts the output in high impedance. TI also specifies partial
+power-down protection and isolation when either supply falls below 100 mV or disconnects
+with the other supply valid. Control OE explicitly while the rails ramp.
+[TI datasheet, §§4, 7.1 and 8.4](../parts/datasheets/TI_TXU0101_SCES940A.pdf).
+
+| DBV pin | Connection on both boards |
+| --- | --- |
+| 1 VCCA | VCC_3V3_SW from U1 pad 16, C10 to ground. Verify the Tenstar's switched VCC on U1 pad 16 tracks the GPIO voltage while enabled before using it. |
+| 2 GND | Common ground |
+| 3 A | LED_DATA from P0.11, U1 pad 10 |
+| 4 BY | Through R4 (470 Ω) to LED24 pin 4. R6 (10 kΩ) holds DIN low when BY is high impedance. |
+| 5 OE | LED_OE from U1 pad 18 (P0.29), R5 (100 kΩ) to ground. Active high after both rails settle. |
+| 6 VCCB | VLED after Q1, C11 to ground |
+
+C10 and C11 are 100 nF X7R rated for at least 16 V, one by each supply pin. This brings nominal VLED
+capacitance to 10.8 µF including C1. R4 and R6 give an ideal unloaded DIN high of
+10,000 / 10,470 = 95.5% of BY, about 4.01 V at 4.2 V, drawing 0.40 mA. This estimate
+excludes output drop, LED leakage and edge loading. Check levels and pulse widths at
+LED24. OE goes low before either rail is removed. R6 discharges DIN, not VLED. The
+rail can decay slowly and semiconductor leakage remains possible.
+
+**Supply decision still open.** No boost converter or battery cutoff was added. The
+3.7 V LED minimum applies under load at every LED. Leave RGB off below the tested
+range. Until the Tenstar sensing path and load drop are measured, run RGB tests only
+with a controlled supply. A 20% brightness limit cannot guarantee peak current.
+
+**Reproduction and checks, 2026-12-19.** Using Python 3.14.10 and KiCad 10.0.8,
+follow the [generation commands](../README.md#generating-everything) with KiCad
+closed. The symbol library was refreshed with
+`python3 tools/sch_generate.py --extract-symbols <kicad-symbols>/share/kicad/symbols`
+using the version recorded in [SOURCE.txt](../parts/symbols/SOURCE.txt).
+The generators build the PCB first, then draw its schematic. Preserve manual edits
+before rerunning them. Each half has 112 footprints including four holes, 79 nets,
+108 linked parts and 107 BOM placements excluding U1. The right board uses its own
+routes from the mirrored layout. U2 has the same physical pin order on each half.
+
+| Digital check | Left | Right |
+| --- | --- | --- |
+| Tracks / vias | 1,328 / 213 | 1,316 / 229 |
+| Routing fingerprint | `1573d80061ece786` | `4093e8420965982e` |
+| DRC errors / unconnected / parity differences / ERC violations | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
+| Library mismatch / silk edge / silk over copper / silk overlap / text height warnings | 57 / 9 / 57 / 33 / 48 | 57 / 9 / 53 / 33 / 48 |
+| Matrix and LED chain checked by `pcb_review.py` | 4 × 7, LED24 through LED28, 28 total | Same |
+| Square or sharper corners | 0 | 0 |
+| Controller → U2 / U2 → R4 / total DIN net copper | 30.5 / 2.7 / 25.1 mm | 29.9 / 2.7 / 14.7 mm |
+
+Both [fabrication sets](../pcb/fab/report.txt) and the four [1:1 PDFs](../pcb/print/)
+were regenerated. `tools/fab_generate.py --check` matched both boards. Review the
+silkscreen and footprint warnings, assembly orientation and board-house previews
+before ordering. The checks do not establish electrical performance or physical fit.
 
 ## Parts And Footprints (Candidates, To Verify Against Datasheets)
 
@@ -172,8 +296,9 @@ LiPo (protected cell) ── JST-PH ── slide switch ── nice!nano RAW (= 
 | Diode | 1N4148W, SOD-123 | KiCad stock `Diode_SMD` | Hand-solderable |
 | Controller | nice!nano v2 on low-profile sockets, mounted components up ("USB topside") | marbastlib experimental `ProMicro_Reversible_Single` | Battery enters through RAW. Check the pad and hole sizes against the chosen low-profile socket pins |
 | LED (optional) | SK6812MINI-E | KiCad stock, reverse mount, pads moved 0.06 mm out | Supply: option B |
-| LED switch (optional) | AO3401A P-MOSFET, 2N7002 N-MOSFET | KiCad stock `SOT-23_Handsoldering` | Pinout 1 G, 2 S, 3 D: check the bought parts |
-| Passives (optional) | 100k resistors ×2, 10 µF 10 V X5R capacitor, 1206 | KiCad stock `*_1206_3216Metric_*_HandSolder` | |
+| LED switch (optional) | DMG2305UX-7 P-MOSFET, BSS138 N-MOSFET | KiCad stock `SOT-23_Handsoldering` | Pinout 1 G, 2 S, 3 D: check the bought parts |
+| LED translator (optional) | TI TXU0101DBVR | KiCad `SOT-23-6_Handsoldering` | U2, pin 1 VCCA |
+| Passives (optional) | R1–6 and C1–11, 1206 | KiCad stock `*_1206_3216Metric_*_HandSolder` | |
 | Battery connector | JST-PH 2-pin (S2B-PH, side entry) | KiCad stock `Connector_JST` | Polarity marked |
 | Power switch | Hand-solderable SMD or THT slide switch, edge-mounted | To choose | Rated for the cell's current |
 | Reset button | Small tactile switch, edge-accessible | To choose | |
@@ -199,15 +324,47 @@ project, in [`parts/`](../parts/README.md), with their sources, licences and che
 
 ## Provisional Parts List (2026-11-23)
 
+**LCSC availability checked 2026-12-19.** [Consolidated purchase CSV](../pcb/fab/lcsc-purchase.csv)
+with direct product links, minimums and USD price breaks. LCSC showed stock for 10 of
+the 14 outstanding PCB lines, plus two capacitor alternatives. The 12 proposed lines
+totalled **US$36.93** before tax and shipping to Australia. This excludes unavailable
+items, the already ordered sockets and everything outside the PCB BOM. Recheck at checkout.
+The comparison does not establish which distributor has the lowest delivered cost.
+
+- **Buy elsewhere or wait** for the Diodes 1N4148W-7-F and E-Switch TL3342F160QG.
+  Both exact listings showed zero stock. Keep the specified packages and reset height.
+- **Review two alternatives.** For C2, [KEMET C1206C105K5RACTU](../parts/datasheets/KEMET_C1206C105K5RACTU.pdf)
+  has a 50 V rating in place of 16 V. Check effective capacitance and inrush on the bench.
+  For C3–C11, [Yageo CC1206KRX7R9BB104](../parts/datasheets/Yageo_CC_X7R_V26.pdf)
+  changes the manufacturer. Both retain 1206, X7R, ±10% and the design capacitance.
+  The LCSC MPN column identifies the actual offered part. Neither substitution has been physically tested.
+- **Quantities.** The CSV combines like values across references, then rounds up to lots
+  the size of the listed minimum. The three resistor values become 100 each, J1 becomes 20
+  and the bypasses become 100. It includes four translators for two keyboards, 280 LEDs
+  for ten boards and one extra reset switch for the dongle. Zero proposed means already
+  ordered or insufficient stock. No exact Mill-Max match was verified. Keep the specified
+  low-profile hardware until clearance is checked. Source the protected cell locally.
+- **Reproduce.** [sourcing.yaml](../parts/sourcing.yaml) records the stock snapshot,
+  planning quantities and price at each proposed quantity. See the linked LCSC pages
+  for each code. Run `tools/fab_generate.py` with KiCad Python and then `--check`.
+  It regenerates both BOMs and the purchase CSV and checks their hashes along with
+  the source and board hashes. These CSVs are for review before ordering.
+
+
 Provisional decisions, for the owner to review before ordering. Quantities are for both halves,
 with spares. Distributor numbers are from a search on 2026-11-23 (not live stock or price);
-"unverified" ones need checking on the distributor's site. Mouser is the default, DigiKey the
-fallback.
+"unverified" ones need checking on the distributor's site. Compare LCSC with Mouser and DigiKey including minimums and shipping. For rev. 0.2 the shifter and R3–R6, C2 and C3–C11 listings were checked
+on 2026-12-19. Verify stock, pricing and packaging before purchase.
+
+**Per-board BOMs** are [left](../pcb/fab/left/left-bom.csv) and [right](../pcb/fab/right/right-bom.csv).
+For one complete RGB keyboard the additions are two U2s, two R5s, two R6s and four
+100 nF capacitors. R4 was already present. The per-board CSVs include optional RGB
+parts and exclude U1, its sockets and pins, the cell, key switches and keycaps.
 
 **How many to buy (owner, 2026-11-24).** The boards come five of each half. Two keyboards are
 built first, each a left and a right: the modern one and the retro one.
 
-- **The cheaper Mouser parts, and the LEDs and Mill-Max sockets and pins, bought in bulk:**
+- **The cheaper components, and the LEDs and Mill-Max sockets and pins, bought in bulk:**
   enough to populate all five of each board, so ten boards.
 - **Everything else:** enough for the two keyboards, so four boards, unless the extra comes to
   under a few dollars a keyboard.
@@ -217,29 +374,30 @@ built first, each a left and a right: the modern one and the retro one.
 prices: the diodes, transistors, resistors, capacitors, connectors and the two small switches.
 "Qty" is still the first keyboard's, with spares, and is not an order.
 
-| Part | Qty | To buy | MPN | Mouser | DigiKey | Notes |
-| --- | --- | --- | --- | --- | --- | --- |
-| Diode, SOD-123 | 100 | 280 | Diodes 1N4148W-7-F | 621-1N4148W-F | 1N4148W-FDICT-ND | 56 used |
-| Hot-swap socket, Kailh MX | — | 112 | Kailh CPG151101S11 | — | — | **Ordered by the owner from AliExpress** ("quick connects", read as these sockets; to confirm). Fallback: Adafruit 4958 (DigiKey 1528-4958-ND) |
-| LED, SK6812MINI-E (optional) | 6 × 10 | 280 | Adafruit 4960 | unverified (485-4960?) | 1528-4960-ND | 56 used. Adafruit's forum reports a pin-label mismatch: check the pinout against the footprint before ordering boards. Bought in bulk: see below |
-| P-MOSFET, SOT-23 (Q1) | 5 | 10 | Diodes DMG2305UX-7 | 621-DMG2305UX-7 | DMG2305UX-7DICT-ND | −20 V, −4.2 A, Vgs(th) −0.5 to −0.9 V, Vgs ±8 V. Chosen over AO3401A, which Mouser does not list. Pinout G-S-D confirmed from the datasheet (2026-11-23) |
-| N-MOSFET, SOT-23 (Q2) | 5 | 10 | onsemi BSS138 | unverified (512-BSS138?) | unverified | Threshold 0.8–1.5 V and pinout G-S-D, both from the datasheet (2026-11-23). Chosen over 2N7002, whose 2.5 V maximum threshold is marginal from a 3.3 V pin |
-| Resistor 100 kΩ 1 % 1206 (R1, R2) | 10 | 20 | Yageo RC1206FR-07100KL | 603-RC1206FR-07100KL (unverified) | 311-100KFRTR-ND (reel) | |
-| Capacitor 10 µF 25 V X5R 1206 (C1) | 10 | 10 | Samsung CL31A106KAHNNNE | 187-CL31A106KAHNNNE | unverified | |
-| Resistor 10 kΩ 1 % 1206 (R3) | 10 | 10 | Yageo RC1206FR-0710KL (unverified) | unverified | unverified | Soft start. Value to settle on the bench; 0 Ω removes it |
-| Resistor 470 Ω 1 % 1206 (R4) | 10 | 10 | Yageo RC1206FR-07470RL (unverified) | unverified | unverified | LED data |
-| Capacitor 1 µF 16 V or more, X7R, 1206 (C2) | 10 | 10 | To choose | — | — | Soft start; optional |
-| Capacitor 100 nF 16 V or more, X7R, 1206 (C3–C9) | 20 | 70 | To choose | — | — | VLED bypass, 7 a board (2026-12-16). Only needed with the LEDs |
-| JST-PH 2-pin side entry (J1) | 4 | 10 | JST S2B-PH-K-S(LF)(SN) | 306-S2BPHKSLFSNPP | 455-1719-ND | |
-| Slide switch SPDT (SW_PWR1) | 4 | 10 | C&K PCM12SMTR | 611-PCM12SMTR | Obsolete there | Buy at Mouser. DigiKey's suggested replacement does not fit the footprint |
-| Tactile switch (SW_RST1) | 4 | 10, and 1 a dongle | E-Switch TL3342F160QG | 612-TL3342F160 | EG2531CT-ND | One of the four is the dongle's reset ([dongle-case.md](dongle-case.md)), which leaves one spare |
-| Low-profile socket, 12 pin | 5 | 20 | Mill-Max 315-43-112-41-003000 | 575-3154311241003000 | No longer carried | Two per controller |
-| Low-profile pins | 60 | 240 | Mill-Max 3320-0-00-15-00-00-03-0 | 575-3320000150000030 | ED1134-ND | 24 per controller |
-| Controller | — | 4, and 1 a dongle | Tenstar Robot "ProMicro NRF52840", a nice!nano v2 clone | Not sold | Not sold | **Bought by the owner from AliExpress; the target controller subject to testing (owner, 2026-11-24).** Not a genuine nice!nano v2: check RAW against B+ with a meter before any cell is connected ([controller.md](controller.md)) |
-| Key switches | — | 112 | Kailh Speed Bronze | Not sold | Not sold | **Ordered by the owner from AliExpress** |
-| Battery | 2 | 4 | 1S LiPo with protection circuit and JST-PH lead | See below | See below | Battery design still deferred |
+| Part | Qty | To buy | MPN | LCSC | Mouser | DigiKey | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Diode, SOD-123 | 100 | 280 | Diodes 1N4148W-7-F | [C83528](https://www.lcsc.com/product-detail/C83528.html) (out of stock) | 621-1N4148W-F | 1N4148W-FDICT-ND | 56 used |
+| Hot-swap socket, Kailh MX | — | 112 | Kailh CPG151101S11 | [C2803348](https://www.lcsc.com/product-detail/C2803348.html) (out of stock) | — | — | **Ordered by the owner from AliExpress** ("quick connects", read as these sockets; to confirm). Fallback: Adafruit 4958 (DigiKey 1528-4958-ND) |
+| LED, SK6812MINI-E (optional) | 6 × 10 | 280 | Adafruit 4960 | [C5149201](https://www.lcsc.com/product-detail/C5149201.html) | unverified (485-4960?) | 1528-4960-ND | 56 used. Adafruit's forum reports a pin-label mismatch: check the pinout against the footprint before ordering boards. Bought in bulk: see below |
+| P-MOSFET, SOT-23 (Q1) | 5 | 10 | Diodes DMG2305UX-7 | [C150470](https://www.lcsc.com/product-detail/C150470.html) | 621-DMG2305UX-7 | DMG2305UX-7DICT-ND | −20 V, −4.2 A, Vgs(th) −0.5 to −0.9 V, Vgs ±8 V. Chosen over AO3401A, which Mouser does not list. Pinout G-S-D confirmed from the datasheet (2026-11-23) |
+| N-MOSFET, SOT-23 (Q2) | 5 | 10 | onsemi BSS138 | [C52895](https://www.lcsc.com/product-detail/C52895.html) | unverified (512-BSS138?) | unverified | Threshold 0.8–1.5 V and pinout G-S-D, both from the datasheet (2026-11-23). Chosen over 2N7002, whose 2.5 V maximum threshold is marginal from a 3.3 V pin |
+| LED translator (U2) | 2 | 4 | TI TXU0101DBVR | [C7136368](https://www.lcsc.com/product-detail/C7136368.html) | 595-TXU0101DBVR | — | One per RGB half, four for two keyboards |
+| Resistor 100 kΩ 1 % 1206 (R1, R2, R5) | 10 | 30 | Yageo RC1206FR-07100KL | [C137393](https://www.lcsc.com/product-detail/C137393.html) | [603-RC1206FR-07100KL](https://www.mouser.com/en/ProductDetail/YAGEO/RC1206FR-07100KL?qs=XiHlnyMtlzIPjdId8aaAEA%3D%3D) | 311-100KFRTR-ND (reel) | |
+| Capacitor 10 µF 25 V X5R 1206 (C1) | 10 | 10 | Samsung CL31A106KAHNNNE | [C9807](https://www.lcsc.com/product-detail/C9807.html) | 187-CL31A106KAHNNNE | unverified | |
+| Resistor 10 kΩ 1 % 1206 (R3, R6) | 10 | 20 | Yageo RC1206FR-0710KL | [C132649](https://www.lcsc.com/product-detail/C132649.html) | [603-RC1206FR-0710KL](https://www.mouser.com/en/ProductDetail/YAGEO/RC1206FR-0710KL?qs=sGAEpiMZZMvdGkrng054twoT%2FDIrwN0t4ZnsVz93EDo%3D) | unverified | R3 soft start, R6 DIN pull-down. Only R3 may be bridged to omit soft start |
+| Resistor 470 Ω 1 % 1206 (R4) | 10 | 10 | Yageo RC1206FR-07470RL | [C114945](https://www.lcsc.com/product-detail/C114945.html) | [603-RC1206FR-07470RL](https://www.mouser.com/en/ProductDetail/YAGEO/RC1206FR-07470RL?qs=bz%2FLPVPAsTKKR7%2F%252BtO2rRg%3D%3D) | unverified | LED data |
+| Capacitor 1 µF 16 V or more, X7R, 1206 (C2) | 10 | 10 | KEMET C1206C105K4RACTU | [C2167287](https://www.lcsc.com/product-detail/C2167287.html) (alternate) | [80-C1206C105K4R](https://www.mouser.com/en/ProductDetail/KEMET/C1206C105K4RACTU?qs=mhB89zxvawkhvFSUXW8mIw%3D%3D) | — | Q1 soft start |
+| Capacitor 100 nF 16 V or more, X7R, 1206 (C3–C11) | 20 | 90 | [KEMET C1206C104K5RACTU](../parts/datasheets/KEMET_C1206C104K5RACTU.pdf), 50 V | [C82601](https://www.lcsc.com/product-detail/C82601.html) (alternate) | [80-C1206C104K5R](https://www.mouser.com/en/ProductDetail/KEMET/C1206C104K5RACTU?qs=VbFpUC1cecnmBMAUeCQCPw%3D%3D) | — | Seven distributed VLED bypasses plus two for U2 per half |
+| JST-PH 2-pin side entry (J1) | 4 | 10 | JST S2B-PH-K-S(LF)(SN) | [C173752](https://www.lcsc.com/product-detail/C173752.html) | 306-S2BPHKSLFSNPP | 455-1719-ND | |
+| Slide switch SPDT (SW_PWR1) | 4 | 10 | C&K PCM12SMTR | [C221841](https://www.lcsc.com/product-detail/C221841.html) | 611-PCM12SMTR | Obsolete there | LCSC or Mouser. DigiKey's suggested replacement does not fit the footprint |
+| Tactile switch (SW_RST1) | 4 | 10, and 1 a dongle | E-Switch TL3342F160QG | [C2886898](https://www.lcsc.com/product-detail/C2886898.html) (out of stock) | 612-TL3342F160 | EG2531CT-ND | One of the four is the dongle's reset ([dongle-case.md](dongle-case.md)), which leaves one spare |
+| Low-profile socket, 12 pin | 5 | 20 | Mill-Max 315-43-112-41-003000 | Unverified | 575-3154311241003000 | No longer carried | Two per controller |
+| Low-profile pins | 60 | 240 | Mill-Max 3320-0-00-15-00-00-03-0 | Unverified | 575-3320000150000030 | ED1134-ND | 24 per controller |
+| Controller | — | 4, and 1 a dongle | Tenstar Robot "ProMicro NRF52840", a nice!nano v2 clone | Already bought | Not sold | Not sold | **Bought by the owner from AliExpress; the target controller subject to testing (owner, 2026-11-24).** Not a genuine nice!nano v2: check RAW against B+ with a meter before any cell is connected ([controller.md](controller.md)) |
+| Key switches | — | 112 | Kailh Speed Bronze | Already ordered | Not sold | Not sold | **Ordered by the owner from AliExpress** |
+| Battery | 2 | 4 | 1S LiPo with protection circuit and JST-PH lead | Local sourcing | See below | See below | Battery design still deferred |
 
-**LEDs in bulk (2026-11-24).** The owner asked who sells the SK6812MINI-E in packs of 100, 200
+**Historical LED comparison (2026-11-24).** The current purchase CSV uses 280 LEDs. The owner asked who sells the SK6812MINI-E in packs of 100, 200
 or 500. Read from web search results, which are snapshots: only Adafruit's page was read
 directly. Prices are in US dollars unless marked, and none includes shipping. Nothing is
 ordered.
@@ -712,8 +870,8 @@ Read from the datasheets, not tried on parts.
   about 2.4 mm away.
 - **Hot-swap sockets:** hand solder at 350 °C for at most 3 s. Kailh rates them for 100 switch
   insertions.
-- **LED parts:** R3 and R4 are in series with the LED supply's gate drive and the LED data. Fit
-  each, or a 0 Ω link in its place, or the LEDs stay off. C2 is optional.
+- **LED parts** use R3 and C2 for the reviewed gate timing and R4 to limit data current.
+  Bridging either resistor or omitting C2 changes the [reviewed circuit](#rgb-power-and-data-review-2026-12-19).
 - **Controller:** the nice!nano has 13 holes a side. The pair at the USB end (B+, B−) hangs past
   the 12-way sockets and takes no pin. Do not bridge the BOOST jumper (see the review item below).
 
@@ -745,7 +903,7 @@ and findings below describe the board as reviewed, before those changes.
 | Thermal spokes, 0.4 mm | J1 pin 2: three. Controller GND pins 3, 4 and 14: two each to the main plane |
 | LED data beside column tracks | The longest run on any one link is 10.9 mm at a 0.26 mm gap, on F.Cu, 0.2 mm above the GND plane. Both lines are driven (ZMK drives idle columns low; each LED re-drives the data). A few-nanosecond spike of the order of 0.1 V against more than 1 V of margin (estimate): acceptable |
 | LED link lengths | 19 to 81 mm / 19 to 92 mm; controller to first LED 58 / 50 mm. Short for 800 kHz data: no termination needed |
-| LED data level | The LED input draws no current, so the pin sits at its 3.3 V supply against a threshold of 2.94 V at a full battery: 0.36 V of margin, and the threshold falls with the battery. Meets the datasheet on paper; the bench check stays. It assumes 3.3 V I/O: measure a pin driven high on the bought (AliExpress) module |
+| LED data level (superseded) | The original 0.36 V estimate assumed an ideal 3.3 V high. The [rev. 0.1 review](#rgb-power-and-data-review-2026-12-19) found the margin unverified. |
 | Per-LED capacitors (the datasheet calls them essential) | Not needed here. The LED outputs switch in about 100 ns (datasheet) and the supply and return are planes, so the edges produce under a millivolt (estimate). Boards without planes commonly omit them. C1 stays |
 
 ### Findings And Proposals
@@ -807,8 +965,8 @@ commit.
 ([firmware/README.md](../firmware/README.md#lighting)). The cap, idle-off and P0.31 are settings.
 **2026-11-24:** the user's settings file can override the shield's cap (tried), so the build
 now stops above 20 %; and the lighting fades out over 5 s before idle-off.
-The start-up delay is not needed: ZMK resends the frame every 50 ms. Data-low rests on ZMK's
-order of operations plus R4 and C2, and needs a scope to confirm. Compile-time only.
+**Correction (2026-12-19).** Repeated frames cannot prevent early DIN pulses. The pinned
+firmware also queues a black frame after disabling power. Rev. 0.2 adds a startup wait and OE control. Bench confirmation remains open. See the [rev. 0.1 review](#rgb-power-and-data-review-2026-12-19).
 
 ### Applied (2026-11-23)
 
@@ -1162,8 +1320,10 @@ approval to order.** The bought parts are still to be measured against the 1:1 p
 board house is JLCPCB (owner, 2026-12-16), whose rule page was read again that day and is to be
 read once more at the order.
 
+**Current outputs** are for [rev. 0.2](#rev-02-led-data-translator), 107 parts per placement file, 104 on the bottom.
+
 **Regenerated 2026-12-16** from the two-layer boards at
-[rev. 0.1](#rev-01-bypass-capacitors-and-marks-2026-12-16); the files and the check figures
+[rev. 0.1](#rev-01-bypass-capacitors-and-marks-2026-12-16); the historical files and check figures
 below are that run's. The inner-layer Gerbers are gone.
 
 `"$PY" tools/fab_generate.py` (KiCad's Python, as for the generator; about 8 s) writes, for
@@ -1176,8 +1336,8 @@ each half, into `pcb/fab/`:
 | `-F_Paste.gtp`, `-B_Paste.gbp`, `-F_Silkscreen.gto`, `-B_Silkscreen.gbo`, `-F_Mask.gts`, `-B_Mask.gbs` | Paste, silkscreen and mask |
 | `-Edge_Cuts.gm1` | The outline, and the 28 LED cut-outs inside it |
 | `-PTH.drl`, `-NPTH.drl` | Plated and non-plated holes, Excellon, millimetres |
-| `-pos.csv` | Placement file: 102 parts, 99 of them on the bottom |
-| `-bom.csv` | Parts list, written from the board |
+| `-pos.csv` | Placement file for rev. 0.2 with 107 parts, 104 on the bottom |
+| `-bom.csv` | Parts list with MPN, LCSC number, offered MPN and match type |
 | `-job.gbrjob` | KiCad's job file; not in the zip |
 | `report.txt` | What the run printed, and each board file's sha256 |
 
@@ -1254,7 +1414,10 @@ and order a solder-paste stencil for each board, bottom side.
   ([charger check](#charger-check-against-the-datasheet-2026-11-24)). Bench: time a full
   charge from the cell's cut-off against the 5 h safety timer. Still to verify: the antenna's
   extent on the bought module.
-- Bench: the soft-start values (R3, C2), with a scope on RAW.
+- Rev. 0.2 implements [RGB isolation and sequencing](#rev-02-led-data-translator).
+  [Bench checks](verification.md#rgb-power-and-data) still need to confirm inrush,
+  logic levels, timing and settled off-state current. Decide how to keep the LEDs
+  above 3.7 V under load or disable lighting before they fall below that limit.
 - Controller height, unread: the Mill-Max catalogue figure is ambiguous about the socket's
   seated height (0.071 in or 0.095 in). On the right half the module is face down, so its
   parts need that gap: measure a socket. The other consequence, the board under the USB plug,

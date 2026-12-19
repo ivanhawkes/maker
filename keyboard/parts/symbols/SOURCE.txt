@@ -13,4 +13,5 @@ Stock symbols copied from KiCad's symbol libraries (/nix/store/1zvkafhqwk2i7vbsz
   VCC: power.kicad_sym, VCC
   GND: power.kicad_sym, GND
   nice_nano_v2: generated from pcb/pins.yaml (not a KiCad symbol)
+  TXU0101: TI SCES940A, table 4-1, DBV (SOT-23-6)
 Licence: KiCad libraries, CC-BY-SA 4.0 with the KiCad exception (parts/footprints/kicad/LICENSE.md).

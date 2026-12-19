@@ -13,6 +13,7 @@ import json
 import math
 import os
 import re
+import subprocess
 import sys
 
 import FreeCAD
@@ -43,6 +44,48 @@ def box(s):
     return [b.XMin, b.XMax, b.YMin, b.YMax, b.ZMin, b.ZMax]
 
 
+def board_meshes(side, manifest):
+    """Keep the board, plated pads and the actual bottom-side RGB control parts."""
+    with open("cad/case/board-%s.json" % side) as f:
+        board = json.load(f)
+    path = "%s/%s.step" % (OUT, side)
+    subprocess.run(["kicad-cli", "pcb", "export", "step", "-f", "--user-origin", "150x100mm",
+                    "--cut-vias-in-body", "--include-pads", "--component-filter", "U2,Q*,R*,C*",
+                    "-o", path, board["board"]], check=True)
+    solids = Part.read(path).Solids
+    substrate = max(solids, key=lambda s: s.Volume)
+    # KiCad's origin is the underside of the laminate. Include the top copper and mask.
+    dz = -(cg.PCB_T + substrate.BoundBox.ZMax) / 2
+    groups = {"board": [substrate], "pads": [], "packages": [], "ceramic": [], "leads": []}
+    parts = {p["ref"]: V(*p["at"], 0) for p in board["parts"]
+             if re.fullmatch(r"U2|[QRC]\d+", p["ref"]) and p["back"]}
+    manifest["shifter"] = list(parts["U2"])[:2]
+    for s in solids:
+        b = s.BoundBox
+        if s is substrate:
+            continue
+        if b.ZMax >= -0.05:
+            groups["pads"].append(s)
+            continue
+        centre = V(b.Center.x, b.Center.y, 0)
+        ref = min(parts, key=lambda k: (parts[k] - centre).Length)
+        assert (parts.pop(ref) - centre).Length < 0.1, (side, ref, centre)
+        # STEP combines each package into one solid. Separate its outer contacts
+        # by face position for the illustrative finishes.
+        passive = ref[0] in "RC"
+        for face in s.Faces:
+            offset = face.CenterOfMass - centre
+            metal = math.hypot(offset.x, offset.y) > 1.16 if passive else abs(offset.x) > 0.88
+            groups["leads" if metal else "ceramic" if ref.startswith("C") else "packages"].append(face)
+    assert not parts, parts
+    count = 0
+    for name, shapes in groups.items():
+        obj = Part.makeCompound(shapes)
+        obj.translate(V(0, 0, dz))
+        count += mesh(obj, "%s-%s" % (side, name))
+    return count
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     man = {"z_bot": cg.Z_BOT, "caps": {}, "left": {}, "right": {}}
@@ -56,11 +99,10 @@ def main():
                 count += mesh(s, "%s-%s-%s" % (kb, side, n))
                 if (kb, n) == ("retro", "tray"):
                     man[side]["retro_ymin"] = s.BoundBox.YMin
-        # The board, the cell and the controller, as the case generator's own check blocks.
+        count += board_meshes(side, man[side])
+        # The cell and the controller, from the case generator's check blocks.
         doc = FreeCAD.openDocument("cad/case/%s-case.FCStd" % side)
         solids = doc.getObject("board_and_parts").Shape.Solids
-        flat = [s for s in solids if abs(s.BoundBox.ZMin + cg.PCB_T) < 1e-6 and abs(s.BoundBox.ZMax) < 1e-6]
-        count += mesh(max(flat, key=lambda s: s.Volume), "%s-board" % side)
         cell = [s for s in solids if abs(s.BoundBox.ZMin - cg.Z_FLOOR) < 1e-6 and abs(s.BoundBox.ZLength - cg.CELL[2]) < 1e-6]
         u1 = [s for s in solids if abs(s.BoundBox.ZMin) < 1e-6 and abs(s.BoundBox.ZMax - 6.5) < 1e-6]
         assert len(cell) == 1 and len(u1) == 1, "cannot find the cell or the controller in %s" % doc.Name

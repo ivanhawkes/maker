@@ -33,23 +33,23 @@
             ;
     };
 
-    /*
-     * The board's external power node (same name, so this extends it). LED_EN on the PCB
-     * switches the LED supply; P0.13 is the module's own 3.3 V output, as on a stock
-     * nice!nano, which nothing on this PCB uses.
-     */
+    /* The fade driver owns P0.13. Prevent the generic driver from turning it on at boot. */
     EXT_POWER {
-        control-gpios = <&pro_micro 21 GPIO_ACTIVE_HIGH>, <&gpio0 13 GPIO_ACTIVE_HIGH>;
+        status = "disabled";
     };
 
     /*
      * The lighting goes through this to the LED chain (firmware/src/led_strip_fade.c): black
      * to full over fade-in-ms when it lights, and full to black over the last fade-out-ms
-     * before ZMK's idle timeout, which then switches the lighting and its supply off.
+     * before ZMK's idle timeout. This driver sequences both supplies and U2.
      */
     led_fade: led_fade {
         compatible = "led-strip-fade";
         led-strip = <&led_strip>;
+        logic-gpios = <&gpio0 13 GPIO_ACTIVE_HIGH>;
+        power-gpios = <&pro_micro 21 GPIO_ACTIVE_HIGH>;
+        oe-gpios = <&pro_micro 20 GPIO_ACTIVE_HIGH>;
+        startup-delay-ms = <50>;
         chain-length = <28>;
         fade-in-ms = <50>;
         fade-out-ms = <5000>;
@@ -90,6 +90,7 @@
         chain-length = <28>;
         spi-one-frame = <0x70>;
         spi-zero-frame = <0x40>;
+        reset-delay = <100>; /* Opsco Rev. 02 requires more than 80 us low. */
         color-mapping = <LED_COLOR_ID_GREEN LED_COLOR_ID_RED LED_COLOR_ID_BLUE>;
     };
 };

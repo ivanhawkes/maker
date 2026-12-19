@@ -5,13 +5,13 @@
       "Application": "Pcbnew",
       "Version": "10.0.8"
     },
-    "CreationDate": "2026-12-16T13:14:31+10:00"
+    "CreationDate": "2026-12-19T15:53:19+10:00"
   },
   "GeneralSpecs": {
     "ProjectId": {
       "Name": "right",
       "GUID": "72696768-742e-46b6-9963-61645f706362",
-      "Revision": "0.1"
+      "Revision": "0.2"
     },
     "Size": {
       "X": 165.6279,

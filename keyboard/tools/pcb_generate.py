@@ -18,8 +18,8 @@ LED supply (option B, owner 2026-11-23): VLED is VBAT (the battery, 3.0-4.2 V) t
 high-side P-MOSFET, Q1, driven by a small N-MOSFET, Q2, from the LED_EN pin (pins.yaml).
 R2 holds LED_EN low, so the LEDs are off unless the firmware turns them on. Each LED draws
 about 1 mA even when dark (datasheet), hence the hardware switch. R3 and C2 slow Q1's turn-on
-(inrush into C1); R4 is in series with the LED data, which the LED datasheet asks for and which
-limits the current into the first LED when the pin is high with VLED off (review, 2026-11-23).
+(inrush into C1). U2 translates the controller's data to VLED and isolates the chain while
+off. R4 is in series with BY. R5 holds OE low at reset and R6 holds the first DIN low.
 
 Battery path: JST-PH -> power switch -> nice!nano RAW pin. The official nice!nano v2
 pinout labels RAW "BATTERY+" (as well as the extra B+ pad, which is not socketed).
@@ -111,11 +111,6 @@ CONTROLLER_KEEPOUTS = (
     (-9.5, -21.0, 9.5, -15.3),
     (-8.9, -15.3, 8.9, -11.7),
 )
-# LED data series resistor, bottom side, in half-local plan coordinates for the LEFT half: the
-# nearest free bottom-side space to the data line's run beside the controller (x = 41.0).
-LED_DATA_R_AT = (44.0, -8.0)
-
-
 COPPER = (pcbnew.F_Cu, pcbnew.B_Cu)
 # The ground pour, as the owner drew it on the left board by hand: clearance to other nets, and
 # the gap and spoke width of its thermal reliefs (mm).
@@ -161,7 +156,7 @@ FAB_MIN = {
 # and 1.04 A with no cap, and 0.5 mm halves the drop to the far column (docs/pcb.md). The branch
 # up each column, four LEDs, is drawn at signal width: 0.5 mm does not fit past the LED pads.
 POWER_NETS = ("GND", "VBAT", "BAT_IN", "VLED")
-REVISION = "0.1"   # owner, 2026-12-16: on the front silkscreen and in the title block
+REVISION = "0.2"   # TXU0101 LED data isolation
 
 
 def apply_rules(board: pcbnew.BOARD) -> None:
@@ -559,12 +554,12 @@ def build(side: str) -> Board:
         pad_net[pad] = f"ROW_{row}"
     for col, pad in pins["columns"].items():
         pad_net[pad] = f"COL_{col}"
-    pad_net[pins["led_data"]] = "LED_DATA"  # through R4 to LED_DIN, the first LED's input
+    pad_net[pins["led_data"]] = "LED_DATA"  # U2 input
     for pad in pins["power"]["gnd"]:
         pad_net[pad] = "GND"
     pad_net[pins["power"]["rst"]] = "RST"
-    # The module's 3.3 V output (pins.yaml power.vcc) is not used: its pad has no net, like the
-    # spare GPIO pads, and the schematic marks them all as unconnected.
+    pad_net[pins["power"]["vcc"]] = "VCC_3V3_SW"
+    pad_net[pins["led_output_enable"]] = "LED_OE"
     pad_net[pins["power"]["raw"]] = "VBAT"
     pad_net[pins["led_power_enable"]] = "LED_EN"
 
@@ -821,22 +816,10 @@ def build(side: str) -> Board:
             gap = math.hypot(frames[ka][0] - frames[kb][0], frames[ka][1] - frames[kb][1]) > 21.0
             track([o, (ka, 4.85, -4.33), (ka, 4.85, -8.3), *([(kb, -12.0, -8.3)] if gap else []), (kb, -4.1, -8.3), *enter], net)
 
-    # LED data: from its pad down F.Cu beside the controller (x = 41.0, clear of the antenna
-    # keep-out), under C5R4 to a via, then B.Cu into the first LED's DIN. R4 (bottom side,
-    # upright) is in series: the F.Cu run drops through a via to R4's upper pad and resumes
-    # from a via at its lower pad.
+    # The grid router connects U1, the translator and the first LED after all
+    # fixed copper has been laid. Each side has its own route to the DIN pad.
     first = chain[0]
-    din, dpad = pad_of(first[3], "4"), upads[str(pins["led_data"])]
-    r4 = B.place(load(STOCK / "Resistor_SMD.pretty", "R_1206_3216Metric_Pad1.30x1.75mm_HandSolder"), "R4",
-                 LED_DATA_R_AT[0] * sx, LED_DATA_R_AT[1], 90.0, True, "470R (LED data)")
-    r4_up, r4_down = sorted(r4.Pads(), key=lambda p: p.GetPosition().y)  # board y grows towards the user
-    B.connect(r4, r4_up.GetNumber(), "LED_DATA")
-    B.connect(r4, r4_down.GetNumber(), "LED_DIN")
-    dx_ = 41.0 * sx
-    path(dpad.GetNet(), (F, [dpad.GetPosition(), (dx_, plan(dpad.GetPosition())[1]), (dx_, plan(r4_up.GetPosition())[1])]),
-         (BK, [r4_up.GetPosition()]))
-    path(din.GetNet(), (BK, [r4_down.GetPosition(), (dx_, plan(r4_down.GetPosition())[1])]),
-         (F, [(dx_, -24.5), (first[2], -4.1, -8.3)]), (BK, [(first[2], -4.1, -5.83), din.GetPosition()]))
+    din = pad_of(first[3], "4")
 
     # Thumb column: an F.Cu trunk through key-local (2.54, 7.6) of each thumb, above the switch
     # pins, with a drop to each pin 2. A straight pin-to-pin track would pass 0.17 mm from the
@@ -1109,6 +1092,39 @@ def build(side: str) -> Board:
     near_thumb = min(tkeys, key=lambda k: math.dist(frames[k][:2], (LOAD_SWITCH_AT[0] * sx, LOAD_SWITCH_AT[1])))
     thumb_cap, _, (gx, gy) = bypass(f"C{3 + len(travel)}", near_thumb, 0.0, -10.3, spur[near_thumb][1])
     ground(thumb_cap, (near_thumb, gx + math.copysign(1.3, gx), gy))   # the router brings VLED to its other pad
+    # U2 is on the underside between the controller and thumbs. Pin 1 stays
+    # on the same side of the DBV package on both boards. C10 and C11 face
+    # the two supply pins. Route these grounds explicitly instead of placing
+    # the generic radial vias in the narrow gaps between U2 and its bypasses.
+    resistor = (STOCK / "Resistor_SMD.pretty", "R_1206_3216Metric_Pad1.30x1.75mm_HandSolder")
+    capacitor = (STOCK / "Capacitor_SMD.pretty", "C_1206_3216Metric_Pad1.33x1.80mm_HandSolder")
+    tx = {}
+    for ref, package, x, y, angle, value, signals in (
+        ("U2", (sot, "SOT-23-6_Handsoldering"), 0, 0, 0, "TXU0101DBVR",
+         ("VCC_3V3_SW", "GND", "LED_DATA", "LED_SHIFTED", "LED_OE", "VLED")),
+        ("C10", capacitor, 2.8, 3.5, 180, "100nF 16V X7R", ("VCC_3V3_SW", "GND")),
+        ("C11", capacitor, -2.8, 3.5, 0, "100nF 16V X7R", ("VLED", "GND")),
+        ("R4", resistor, 0, -3.5, 180, "470R (LED data)", ("LED_SHIFTED", "LED_DIN")),
+        ("R5", resistor, 0, 6.5, 180, "100k (OE pull-down)", ("LED_OE", "GND")),
+        ("R6", resistor, 0, -6.5, 0, "10k (DIN pull-down)", ("LED_DIN", "GND")),
+    ):
+        fp = B.place(load(*package), ref, 45.8 * sx + x, -14.0 + y, angle, True, value)
+        tx[ref] = fp
+        for number, signal in enumerate(signals, start=1):
+            B.connect(fp, str(number), signal)
+            if signal == "GND":
+                pad_of(fp, str(number)).SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
+    # Keep the underside references beside their components, clear of the
+    # exposed pads and the DBV pin-one marker. C1 is on the controller side.
+    for ref, dx, dy in (
+        ("R4", -3.9 * sx, -3.5), ("R6", -3.9 * sx, -6.5), ("R5", 0, 8.45),
+        ("U2", -4.0 * sx, 0), ("C10", 4.1, 1.55), ("C11", -4.1, 1.55),
+    ):
+        tx[ref].Reference().SetPosition(to_board(45.8 * sx + dx, -14.0 + dy))
+    # Escape the centre ground pin before the data trace boxes it in.
+    tx_ground = (45.8 * sx + 2.9, -14.0)
+    track([pad_of(tx["U2"], "2").GetPosition(), tx_ground], B.net("GND"), BK, RULES["power_track"])
+    via_at(tx_ground, B.net("GND"), "power_via")
     lay()
 
     # The irregular remainder, the power nets and the thumb column's run to the controller, goes
@@ -1129,14 +1145,21 @@ def build(side: str) -> Board:
     jobs = (
         # To the thumb nearest the controller, on F.Cu: on B.Cu it would wall in the load switch.
         ("COL_T", [term(upads[str(pins["columns"]["T"])]), (*xy(thumb_pin2[tkeys[-1]].GetPosition()), (0,))]),
+        ("LED_SHIFTED", terms(tx["U2"], "4") + terms(tx["R4"], "1")),
+        ("LED_DIN", terms(tx["R4"], "2") + terms(tx["R6"], "1") + [term(din)]),
+        ("LED_DATA", [term(upads[str(pins["led_data"])])] + terms(tx["U2"], "3")),
         # From the load switch to the trunk's end at C5 and to the thumbs' run.
-        ("VLED", terms(lsw["Q1"], "3") + terms(lsw["C1"], "1") + [trunk_to, (*xy(spur[near_thumb][0]), (0, 1))] + terms(thumb_cap, "1")),
+        ("VLED", terms(lsw["Q1"], "3") + terms(lsw["C1"], "1") + [trunk_to, (*xy(spur[near_thumb][0]), (0, 1))] + terms(thumb_cap, "1")
+         + terms(tx["U2"], "6") + terms(tx["C11"], "1")),
         # Ground is a pour, but on two layers the long tracks around the controller fence off the
         # copper that the battery, the load switch, the reset switch and the controller's outer
         # ground pin sit in. This joins them to each other and to the LEDs' ground at two places.
         ("GND", terms(j, "2") + terms(lsw["C1"], "2") + terms(lsw["Q2"], "2") + terms(lsw["R2"], "2")
          + [(*xy(vias[first[3].GetReference(), "3"]), (0, 1)), (*xy(vias[led_of[near_thumb].GetReference(), "3"]), (0, 1)), term(gnd_pin)]
-         + terms(rst, "2")),
+         + terms(rst, "2") + [(*xy(tx_ground), (0, 1))]
+         + [term(p) for ref, fp in tx.items() if ref != "U2" for p in fp.Pads() if p.GetNetname() == "GND"]),
+        ("LED_OE", [term(upads[str(pins["led_output_enable"])])] + terms(tx["U2"], "5") + terms(tx["R5"], "1")),
+        ("VCC_3V3_SW", [term(upads[str(pins["power"]["vcc"])])] + terms(tx["U2"], "1") + terms(tx["C10"], "1")),
         ("RST", [term(upads[str(pins["power"]["rst"])])] + terms(rst, "1")),
         ("LED_EN", [term(upads[str(pins["led_power_enable"])])] + terms(lsw["Q2"], "1") + terms(lsw["R2"], "1")),
         ("BAT_IN", terms(j, "1") + terms(s, "2")),

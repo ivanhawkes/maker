@@ -1,0 +1,21 @@
+# LCSC catalogue snapshot, 2026-12-19. Product pages use https://www.lcsc.com/product-detail/<code>.html
+# "need" is the project purchase plan, not the quantity on one board (docs/pcb.md).
+# Each group must match one generated BOM row. An alternate always has its own explicit MPN.
+- {refs: C1, mpn: CL31A106KAHNNNE, code: C9807, priced_qty: 10, usd_each: "0.0352", need: 10, minimum: 10, stock: 1230320}
+- {refs: C2, mpn: C1206C105K4RACTU, alternate: C1206C105K5RACTU, code: C2167287, priced_qty: 10, usd_each: "0.1204", need: 10, minimum: 5, stock: 700}
+- {refs: C3-C11, mpn: C1206C104K5RACTU, alternate: CC1206KRX7R9BB104, code: C82601, priced_qty: 100, usd_each: "0.0154", need: 90, minimum: 50, stock: 1314800}
+- {refs: D1-D28, mpn: 1N4148W-7-F, code: C83528, need: 280, minimum: 20, stock: 0}
+- {refs: J1, mpn: S2B-PH-K-S(LF)(SN), code: C173752, priced_qty: 20, usd_each: "0.0401", need: 10, minimum: 20, stock: 112860}
+- {refs: LED1-LED28, mpn: SK6812MINI-E, code: C5149201, priced_qty: 280, usd_each: "0.0572", need: 280, minimum: 5, stock: 226765}
+- {refs: Q1, mpn: DMG2305UX-7, code: C150470, priced_qty: 10, usd_each: "0.2063", need: 10, minimum: 5, stock: 126360}
+- {refs: Q2, mpn: BSS138, code: C52895, priced_qty: 10, usd_each: "0.0717", need: 10, minimum: 10, stock: 32740}
+- {refs: R1, mpn: RC1206FR-07100KL, code: C137393, priced_qty: 100, usd_each: "0.0063", need: 10, minimum: 100, stock: 2947000}
+- {refs: R2, mpn: RC1206FR-07100KL, code: C137393, priced_qty: 100, usd_each: "0.0063", need: 10, minimum: 100, stock: 2947000}
+- {refs: R3, mpn: RC1206FR-0710KL, code: C132649, priced_qty: 100, usd_each: "0.0062", need: 10, minimum: 100, stock: 2691300}
+- {refs: R4, mpn: RC1206FR-07470RL, code: C114945, priced_qty: 100, usd_each: "0.0061", need: 10, minimum: 100, stock: 556500}
+- {refs: R5, mpn: RC1206FR-07100KL, code: C137393, priced_qty: 100, usd_each: "0.0063", need: 10, minimum: 100, stock: 2947000}
+- {refs: R6, mpn: RC1206FR-0710KL, code: C132649, priced_qty: 100, usd_each: "0.0062", need: 10, minimum: 100, stock: 2691300}
+- {refs: SW1-SW28, mpn: CPG151101S11, code: C2803348, need: 0, minimum: 5, stock: 0, ordered: true}
+- {refs: SW_PWR1, mpn: PCM12SMTR, code: C221841, priced_qty: 10, usd_each: "1.0617", need: 10, minimum: 1, stock: 775}
+- {refs: SW_RST1, mpn: TL3342F160QG, code: C2886898, need: 11, minimum: 1, stock: 0}
+- {refs: U2, mpn: TXU0101DBVR, code: C7136368, priced_qty: 4, usd_each: "0.4407", need: 4, minimum: 1, stock: 1646}

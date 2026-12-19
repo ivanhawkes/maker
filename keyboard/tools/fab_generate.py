@@ -25,12 +25,15 @@ import shutil
 import subprocess
 import sys
 import zipfile
+from decimal import Decimal
 from pathlib import Path
 
 import pcbnew
+import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 FAB = ROOT / "pcb" / "fab"
+SOURCING = ROOT / "parts" / "sourcing.yaml"
 # What a board house is sent: two copper layers (owner, 2026-12-16).
 LAYERS = {"F.Cu": "F_Cu.gtl", "B.Cu": "B_Cu.gbl",
           "F.Paste": "F_Paste.gtp", "B.Paste": "B_Paste.gbp", "F.SilkS": "F_Silkscreen.gto",
@@ -97,6 +100,51 @@ def near(point, points) -> bool:
     return any((point[0] + dx, point[1] + dy) in points for dx in (-1, 0, 1) for dy in (-1, 0, 1))
 
 
+def suppliers():
+    rows = {}
+    for row in yaml.safe_load(SOURCING.read_text()):
+        refs = row["refs"]
+        span = re.fullmatch(r"([A-Z]+)(\d+)-\1(\d+)", refs)
+        if span:
+            prefix, first, last = span.groups()
+            refs = " ".join(f"{prefix}{n}" for n in range(int(first), int(last) + 1))
+        assert refs not in rows and re.fullmatch(r"C\d+", row["code"]), row
+        rows[refs] = row
+    return rows
+
+
+def purchase_list():
+    """Combine identical parts before rounding to proposed purchase lots."""
+    combined = {}
+    for row in suppliers().values():
+        code = row["code"]
+        if code not in combined:
+            combined[code] = dict(row)
+        else:
+            item = combined[code]
+            assert all(item.get(k) == row.get(k) for k in ("mpn", "alternate", "minimum", "stock", "ordered"))
+            item["need"] += row["need"]
+            item["refs"] += " " + row["refs"]
+    with (FAB / "lcsc-purchase.csv").open("w", newline="") as out:
+        writer = csv.writer(out, lineterminator="\n")
+        writer.writerow(["LCSC", "LCSC MPN", "Refs", "Need", "Minimum", "Proposed Qty", "Status",
+                         "USD each", "USD subtotal", "Product"])
+        for code, row in combined.items():
+            lot = row["minimum"]
+            qty = (row["need"] + lot - 1) // lot * lot
+            if row.get("ordered"):
+                status, qty = "Already ordered", 0
+            elif qty > row["stock"]:
+                status, qty = "Insufficient stock", 0
+            else:
+                status = "Review alternate" if "alternate" in row else "Listed"
+            # A price break checked for one quantity may be wrong for another.
+            price = row.get("usd_each") if qty and row.get("priced_qty") == qty else None
+            writer.writerow([code, row.get("alternate", row["mpn"]), row["refs"], row["need"], lot,
+                             qty, status, price, Decimal(price) * qty if price else None,
+                             f"https://www.lcsc.com/product-detail/{code}.html"])
+
+
 def parts_list(board, path: Path) -> int:
     groups = collections.defaultdict(list)
     for f in sorted(board.GetFootprints(), key=lambda f: [int(s) if s.isdigit() else s for s in re.split(r"(\d+)", f.GetReference())]):
@@ -106,9 +154,14 @@ def parts_list(board, path: Path) -> int:
             groups[(value, str(f.GetFPID().GetLibItemName()))].append(ref)
     with path.open("w", newline="") as out:
         w = csv.writer(out, lineterminator="\n")
-        w.writerow(["Refs", "Value", "Footprint", "Qty"])
+        sourcing = suppliers()
+        w.writerow(["Refs", "Value", "Footprint", "Qty", "MPN", "LCSC", "LCSC MPN", "Match"])
         for (value, footprint), refs in groups.items():
-            w.writerow([" ".join(refs), value, footprint, len(refs)])
+            key = " ".join(refs)
+            row = sourcing.pop(key)
+            w.writerow([key, value, footprint, len(refs), row["mpn"], row["code"],
+                        row.get("alternate", row["mpn"]), "Alternate" if "alternate" in row else "Exact"])
+        assert not sourcing, f"Unused sourcing records: {list(sourcing)}"
     return sum(len(refs) for refs in groups.values())
 
 
@@ -189,6 +242,10 @@ def fresh() -> bool:
         made = f"{side}: board sha256 {sha(board_path(side))}" in text
         print(f"{side}: {'ok  ' if made else 'FAIL'} pcb/fab/ is made from the board as it is now")
         ok &= made
+    for path in (SOURCING, FAB / "lcsc-purchase.csv", *(FAB / s / f"{s}-bom.csv" for s in ("left", "right"))):
+        if not path.exists() or f"{path.name} sha256 {sha(path)}" not in text:
+            print(f"FAIL: missing or changed {path.name}")
+            ok = False
     return ok and "FAIL" not in text
 
 
@@ -203,6 +260,9 @@ def main() -> int:
 
     FAB.mkdir(exist_ok=True)
     ok = all([make(side, say) for side in ("left", "right")])
+    purchase_list()
+    for path in (SOURCING, FAB / "lcsc-purchase.csv", *(FAB / s / f"{s}-bom.csv" for s in ("left", "right"))):
+        say(f"{path.name} sha256 {sha(path)}")
     (FAB / "report.txt").write_text("\n".join(lines) + "\n")
     return 0 if ok else 1
 

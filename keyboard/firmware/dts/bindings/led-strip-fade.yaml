@@ -5,6 +5,22 @@ description: Passes frames on to another led strip, faded in when lit and out be
 compatible: "led-strip-fade"
 
 properties:
+  logic-gpios:
+    type: phandle-array
+    required: true
+    description: Module VCC control for the translator input supply
+  power-gpios:
+    type: phandle-array
+    required: true
+    description: High-side LED supply switch
+  oe-gpios:
+    type: phandle-array
+    required: true
+    description: Active-high TXU0101 output enable
+  startup-delay-ms:
+    type: int
+    required: true
+    description: Minimum settling time before enabling LED data
   led-strip:
     type: phandle
     required: true

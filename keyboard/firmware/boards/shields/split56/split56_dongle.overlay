@@ -81,6 +81,7 @@
         chain-length = <1>;
         spi-one-frame = <0x70>;
         spi-zero-frame = <0x40>;
+        reset-delay = <100>; /* Opsco Rev. 02 requires more than 80 us low. */
         color-mapping = <LED_COLOR_ID_GREEN LED_COLOR_ID_RED LED_COLOR_ID_BLUE>;
     };
 };
