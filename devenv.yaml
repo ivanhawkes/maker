@@ -3,8 +3,3 @@
 inputs:
   nixpkgs:
     url: github:NixOS/nixpkgs/nixpkgs-unstable
-
-nixpkgs:
-  # Allow only these unfree packages, not unfree software in general.
-  permitted_unfree_packages:
-    - bambu-studio

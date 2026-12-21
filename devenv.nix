@@ -56,8 +56,6 @@
     # (CVE-2026-119716). kicad-cli covers Gerber/drill/BOM/position exports.
     # gerbv is omitted: it depends on gtk2, which this nixpkgs marks broken.
     # Use KiCad's own Gerber viewer (gerbview) for Gerber/drill review.
-    bambu-studio  # 02.08.00.50; slicer for the Bambu Lab printer (X2D support still to verify).
-                  # Unfree in nixpkgs; permitted individually in devenv.yaml.
 
     # --- ZMK / Zephyr firmware builds (nice!nano, nRF52840) ---
     # Zephyr is built with the GNU Arm Embedded toolchain via ZEPHYR_TOOLCHAIN_VARIANT=gnuarmemb
