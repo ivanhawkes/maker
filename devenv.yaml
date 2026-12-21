@@ -1,4 +1,9 @@
-# Inputs use devenv's defaults (pinned in devenv.lock).
+# Upstream nixpkgs-unstable instead of devenv's default cachix/devenv-nixpkgs fork, so packages
+# come prebuilt from cache.nixos.org instead of being built locally. Pinned in devenv.lock.
+inputs:
+  nixpkgs:
+    url: github:NixOS/nixpkgs/nixpkgs-unstable
+
 nixpkgs:
   # Allow only these unfree packages, not unfree software in general.
   permitted_unfree_packages:
