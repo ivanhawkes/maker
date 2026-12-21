@@ -781,14 +781,16 @@ DRC with these rules (KiCad 10.0.8, the v1 routed boards, not re-routed):
 
 ## Running The Tools
 
-All from `keyboard/`, with the devenv shell's tools. When Claude Code is started inside the
-devenv shell, `kicad-cli` and KiCad's Python are on `PATH` or in the Nix store,
-and the generator (`--finish`) and DRC run inside Claude Code's sandbox (checked 2026-11-23).
+All from `keyboard/`, inside the devenv shell for the Python tools. KiCad comes from the
+system NixOS config (since 2026-12-21; the devenv shell provided it before), so `kicad-cli`
+is on `PATH` and KiCad's Python is in the Nix store. With Claude Code started inside the
+devenv shell, the generator (`--finish`) and DRC ran inside Claude Code's sandbox (checked
+2026-11-23, with the devenv's KiCad).
 Only starting a new `devenv shell` from inside the sandbox fails, since `~/.cache` and the
 Nix store are read-only there.
 
 - **`pcbnew` in Python.** The devenv shell's `python3` cannot import `pcbnew`. KiCad's own
-  Python environment (the `python3-3.14.10-env` in `nix-store -qR` of the `kicad` package)
+  Python environment (the `python3-3.14.10-env` in `nix-store -qR` of the system `kicad` package)
   works with `PYTHONPATH` set to `kicad-base-10.0.8/lib/python3.14/site-packages` plus a
   Python 3.14 PyYAML `site-packages`. On the laptop, a bare Python with the same
   `PYTHONPATH` worked; the devenv Python failed with a libprotobuf symbol error.

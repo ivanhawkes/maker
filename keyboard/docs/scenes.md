@@ -86,8 +86,9 @@ keycap models and the switch to STL in `cad/scenes/build/` (not kept in git), wi
 of positions. Run it after any case generator. Stills go to `cad/scenes/renders/<size>/`,
 named `<keyboard>-<scene>-<camera>.png`.
 
-**Rendering uses the graphics card.** The devenv's Blender 5.2.3 is built with CUDA and OptiX
-(`devenv.nix`, since 2026-11-24), and the script renders on every card that Blender finds,
+**Rendering uses the graphics card.** Blender comes from the system NixOS config, not the devenv
+shell (since 2026-12-21; before that the devenv built Blender 5.2.3 with CUDA and OptiX). It needs
+CUDA support to use the cards. The script renders on every card that Blender finds,
 together: here the RTX 5070 Ti and the RTX 5060 Ti (owner, 2026-11-24). With none it falls
 back to the CPU. Measured here: the 20 stills at 4k took 10 minutes on the 5060 Ti alone and
 8 minutes 35 seconds on both cards. The second card helps little. Keeping the scene

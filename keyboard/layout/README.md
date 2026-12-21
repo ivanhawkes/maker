@@ -18,7 +18,8 @@ be generated from it or checked against it, never edited by hand to diverge.
 
 ## Commands
 
-Run these inside the devenv shell (it provides PyYAML and FreeCAD), from `keyboard/`:
+Run these inside the devenv shell (it provides PyYAML; FreeCAD comes from the system NixOS
+config), from `keyboard/`:
 
 ```sh
 python tools/layout.py build       # regenerate layout/generated/*

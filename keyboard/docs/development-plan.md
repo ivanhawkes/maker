@@ -135,7 +135,8 @@ cameras, and a still for each camera. The brief was:
   of them 1.5u, a mix of saddle and non-saddle with enough saddles for all the top and bottom
   rows (owner); the exact kinds, and so which model goes on which key, are still to confirm. Blender has no STEP
   import: convert the models with FreeCAD.
-- Blender 5.2.3 is in the devenv (`devenv.nix`) and runs headless (checked 2026-11-23).
+- Blender comes from the system NixOS config (the devenv shell had Blender 5.2.3 until
+  2026-12-21) and runs headless (checked 2026-11-23, with the devenv's Blender).
 - The scenes should be made from the generated case files, so that a regenerated case can be
   shown without rebuilding the scene by hand.
 
