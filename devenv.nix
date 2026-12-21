@@ -126,10 +126,6 @@
         -- npx -y @upstash/context7-mcp 2>/dev/null || true
     fi
 
-    if [ ! -f ".config/wt.toml" ]; then
-      echo "💡 Run 'wt config create --project' to link this repo."
-    fi
-
     # Only inside a worktrunk session: outside one the command has nothing to copy and
     # a non-zero exit would abort shell entry, which CI relies on for devenv -c.
     if [ -n "''${WT_SESSION:-}" ]; then
