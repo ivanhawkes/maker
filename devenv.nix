@@ -132,8 +132,6 @@
       pi mcp add context7 --exposure direct \
         --env "CONTEXT7_API_KEY=$CONTEXT7_API_KEY" \
         -- npx -y @upstash/context7-mcp 2>/dev/null || true
-    else
-      echo "⚠️ Warning: CONTEXT7_API_KEY is not set. Check your .env file."
     fi
 
     if [ ! -f ".config/wt.toml" ]; then
