@@ -342,7 +342,8 @@ The comparison does not establish which distributor has the lowest delivered cos
   the size of the listed minimum. The three resistor values become 100 each, J1 becomes 20
   and the bypasses become 100. It includes four translators for two keyboards, 280 LEDs
   for ten boards and one extra reset switch for the dongle. Zero proposed means already
-  ordered or insufficient stock. No exact Mill-Max match was verified. Keep the specified
+  ordered or insufficient stock. No exact Mill-Max match was found; there are
+  [candidates](#controller-socket-alternatives-2026-12-23). Keep the specified
   low-profile hardware until clearance is checked. Source the protected cell locally.
 - **Reproduce.** [sourcing.yaml](../parts/sourcing.yaml) records the stock snapshot,
   planning quantities and price at each proposed quantity. See the linked LCSC pages
@@ -391,8 +392,8 @@ prices: the diodes, transistors, resistors, capacitors, connectors and the two s
 | JST-PH 2-pin side entry (J1) | 4 | 10 | JST S2B-PH-K-S(LF)(SN) | [C173752](https://www.lcsc.com/product-detail/C173752.html) | 306-S2BPHKSLFSNPP | 455-1719-ND | |
 | Slide switch SPDT (SW_PWR1) | 4 | 10 | C&K PCM12SMTR | [C221841](https://www.lcsc.com/product-detail/C221841.html) | 611-PCM12SMTR | Obsolete there | LCSC or Mouser. DigiKey's suggested replacement does not fit the footprint |
 | Tactile switch (SW_RST1) | 4 | 10, and 1 a dongle | E-Switch TL3342F160QG | [C2886898](https://www.lcsc.com/product-detail/C2886898.html) (out of stock) | 612-TL3342F160 | EG2531CT-ND | One of the four is the dongle's reset ([dongle-case.md](dongle-case.md)), which leaves one spare |
-| Low-profile socket, 12 pin | 5 | 20 | Mill-Max 315-43-112-41-003000 | Unverified | 575-3154311241003000 | No longer carried | Two per controller |
-| Low-profile pins | 60 | 240 | Mill-Max 3320-0-00-15-00-00-03-0 | Unverified | 575-3320000150000030 | ED1134-ND | 24 per controller |
+| Low-profile socket, 12 pin | 5 | 20 | Mill-Max 315-43-112-41-003000 | Not found; [alternatives](#controller-socket-alternatives-2026-12-23) | 575-3154311241003000 | No longer carried | Two per controller |
+| Low-profile pins | 60 | 240 | Mill-Max 3320-0-00-15-00-00-03-0 | Not found; [alternatives](#controller-socket-alternatives-2026-12-23) | 575-3320000150000030 | ED1134-ND | 24 per controller |
 | Controller | — | 4, and 1 a dongle | Tenstar Robot "ProMicro NRF52840", a nice!nano v2 clone | Already bought | Not sold | Not sold | **Bought by the owner from AliExpress; the target controller subject to testing (owner, 2026-11-24).** Not a genuine nice!nano v2: check RAW against B+ with a meter before any cell is connected ([controller.md](controller.md)) |
 | Key switches | — | 112 | Kailh Speed Bronze | Already ordered | Not sold | Not sold | **Ordered by the owner from AliExpress** |
 | Battery | 2 | 4 | 1S LiPo with protection circuit and JST-PH lead | Local sourcing | See below | See below | Battery design still deferred |
@@ -418,9 +419,47 @@ ordered.
   about 10 %. Its postage to Australia was not looked up and may add noticeably to a $21 order.
 - **AliExpress parts are unbranded,** and some listings offer the 3 mA SK6803MINI-E beside the
   SK6812MINI-E: pick the variant with care.
-- The Mill-Max sockets and pins were not looked up.
+- The Mill-Max sockets and pins were not looked up then; see the next section.
 
-**Batteries.** The owner is in Australia. Lithium cells are hard to post, and DigiKey (and
+### Controller Socket Alternatives (2026-12-23)
+
+Candidates to replace the Mill-Max parts. **None is chosen or ordered, and none has been
+measured.** LCSC stock and US dollar prices are its catalogue's on 2026-12-23, without postage.
+The board's socket holes are ø1.0 mm. Seated height is from the board to the socket's top.
+
+| Socket | Source | Stock, price | Tail | Seated height | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| [XFCN MF254V-11-40-0540](../parts/datasheets/XFCN_MF254V-11-xx-0540_round_socket_strip.pdf), 40 way | LCSC [C2913793](https://www.lcsc.com/product-detail/C2913793.html) | 2,859; $1.53 each, $1.29 at 10 | ø0.75 × 2.4 mm, no shoulder | 3.0 mm | **Best candidate** |
+| [CONNFLY DS1002-01-1x40V13-JK](../parts/datasheets/CONNFLY_DS1002-01_round_socket_strip.pdf), 40 way | LCSC [C7495233](https://www.lcsc.com/product-detail/C7495233.html) | 100; $0.88 each, $0.71 at 10 | ø0.55 mm below a ø1.35 mm shoulder | About 4.6 mm | Probably too tall |
+| [Xunda XDM254C-1-12-Z-3.0-G0](../parts/datasheets/Xunda_XDM254C-1-N-Z-3.0_round_socket_strip.pdf), 12 way | LCSC [C19184306](https://www.lcsc.com/product-detail/C19184306.html) | 24; $0.41 at 10 | ø0.55 mm below a ø1.35 mm shoulder | 4.6 mm | Probably too tall |
+| Unbranded 40 way round-hole strip, pack of 10 | AliExpress [32848204130](https://www.aliexpress.com/item/32848204130.html) | Not read | Not read | Not read | Buy only if the drawing shows a 5.4 mm overall length and a ø0.75 mm tail |
+
+| Pin | Source | Size | Verdict |
+| --- | --- | --- | --- |
+| Mill-Max 3320-0-00-15-00-00-03-0 | Not found on LCSC; Mouser as listed above | ø0.51 × 6.35 mm | **Keep**, and try one in the XFCN socket |
+| H62 brass wire, 1 m | AliExpress [32826904328](https://www.aliexpress.com/item/32826904328.html) | ø0.5 mm, cut to about 6 mm | Cheapest; unplated. 240 pins need about 1.5 m, so two |
+| RGB/RGBW strip needles, pulled from their plastic | AliExpress [32858430771](https://www.aliexpress.com/item/32858430771.html) | Said to be ø0.6 × 10 mm, cut in half | Too thick for the Mill-Max socket (ø0.56 mm at most); the Xunda and CONNFLY sockets take ø0.6 mm |
+
+- **To buy, if the XFCN is accepted:** 7 strips for the 20 sockets (three 12-way lengths from
+  each), $10.71; or 10 strips for $12.90, with spares.
+- **Height.** The XFCN stands 0.6 to 1.2 mm higher than the Mill-Max (1.8 or 2.4 mm, unresolved).
+  The case keeps 6.5 mm clear over the board. Assuming a 1.6 mm module board, the XFCN leaves
+  1.9 mm above it and the 4.6 mm sockets 0.3 mm. Measure the module and check the USB
+  opening before buying. On the right half the extra height helps the face-down parts.
+- **Shouldered sockets are the common kind.** The ø1.35 mm shoulder does not enter a ø1.0 mm
+  hole, so they stand on it. Most AliExpress strips look like this kind, but none was checked.
+- **Pin fit is not confirmed for the XFCN:** its drawing gives forces for a ø0.432 mm pin and no
+  accepted range.
+- **Do not buy** Mill-Max 3325 pins (LCSC C17255007): ø0.64 mm, and out of stock. Machined male
+  strips such as XFCN MH254V add 1.9 mm or more of plastic to the height.
+- The brass wire and needle ideas, and the needles' size, are from the
+  [nRFMicro wiki](https://github.com/joric/nrfmicro/wiki/Sockets). AliExpress prices and sellers
+  were not read.
+- These are not in `parts/sourcing.yaml`, which only takes parts in the boards' BOMs.
+
+### Batteries
+
+The owner is in Australia. Lithium cells are hard to post, and DigiKey (and
 probably Mouser) ships lithium by ground only, so not to Australia. Options, sources read
 2026-11-23:
 

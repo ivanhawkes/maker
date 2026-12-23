@@ -93,7 +93,8 @@ before relying on an exact revision. The existing Yageo RC series covers R5 and 
   3.5 ± 0.4 mm, 12 V 10 mA, 70 million cycles; plate cut-out 14.00 ± 0.05, plate 1.5 ± 0.1 thick,
   5.0 from plate top to board. A 5.125 dimension on the pattern drawing was not resolved.
 - **Mill-Max:** 315-…-003000 (catalogue Fig. 4) has a ø0.030 in tail and accepts ø0.015–0.022 in
-  pins; the 3320-0 pin is ø0.020 in, 0.250 in long.
+  pins; the 3320-0 pin is ø0.020 in, 0.250 in long. Candidate replacements, with their drawings
+  in `datasheets/`, are in [docs/pcb.md](../docs/pcb.md#controller-socket-alternatives-2026-12-23).
 - **JST PH:** 2 A, 100 V, for 0.8–1.6 mm boards. **PCM12:** 0.3 A at 6 V DC, 10,000 cycles.
   **TL3342F160QG:** 12 V DC 50 mA, 160 ± 50 gf, 0.25 mm travel, 100,000 cycles.
 - **1N4148W** (DS30086 Rev. 32-2): SOD-123, 3.55–3.85 across the leads.
